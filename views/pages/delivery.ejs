@@ -1,0 +1,19 @@
+<div class="wrap page">
+  <div class="prose">
+    <h1>Delivery information</h1>
+    <p>We deliver to addresses across the UK mainland. Orders are packed and sent with a tracked courier, and you'll get an email with tracking details when your order is on its way.</p>
+    <table class="table" style="margin:20px 0">
+      <thead><tr><th>Service</th><th>Cost</th></tr></thead>
+      <tbody>
+        <tr><td><%= settings.shipping_standard_label %></td><td><%= money(settings.shipping_standard_pence) %><% if (settings.free_shipping_threshold_pence > 0) { %>, or free on orders over <%= moneyShort(settings.free_shipping_threshold_pence) %><% } %></td></tr>
+        <tr><td><%= settings.shipping_express_label %></td><td><%= money(settings.shipping_express_pence) %></td></tr>
+      </tbody>
+    </table>
+    <h2>When will my order arrive?</h2>
+    <p>Delivery times are counted in working days (Monday to Friday, excluding bank holidays) from when your order is dispatched. Orders placed at the weekend are dispatched on the next working day.</p>
+    <h2>Highlands, islands and Northern Ireland</h2>
+    <p>Some remote postcodes can take a little longer. If you're unsure, <a href="/contact">contact us</a> before ordering.</p>
+    <h2>Tracking your order</h2>
+    <p>You can check your order status any time on our <a href="/track">order tracking page</a> using your order number and email address.</p>
+  </div>
+</div>

@@ -1,0 +1,163 @@
+<%
+  const pounds = (p) => p == null ? '' : (p / 100).toFixed(2);
+  const names = product.option_names || [];
+  const colourIdx = names.findIndex(n => /colou?r/i.test(n));
+  const colourValues = colourIdx >= 0 ? [...new Set(variants.map(v => v['option' + (colourIdx + 1)]).filter(Boolean))] : [];
+%>
+<div class="topbar">
+  <div><a href="/admin/products" class="small">← Products</a><h1><%= product.id ? product.name : 'New product' %></h1></div>
+  <div class="actions">
+    <% if (product.id) { %><a class="btn btn-outline" href="/p/<%= product.slug %>" target="_blank" rel="noopener">View in shop ↗</a><% } %>
+  </div>
+</div>
+
+<form method="post" action="<%= product.id ? '/admin/products/' + product.id : '/admin/products/new' %>" id="product-form">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="grid3">
+    <div>
+      <div class="card">
+        <h2>Details</h2>
+        <div class="f"><label for="name">Product name</label><input id="name" name="name" value="<%= product.name %>" required></div>
+        <div class="f"><label for="subtitle">Short tagline</label><input id="subtitle" name="subtitle" value="<%= product.subtitle %>" placeholder="e.g. T200 thread count, 30cm deep pocket"></div>
+        <div class="f"><label for="description">Description</label><textarea id="description" name="description" rows="6"><%= product.description %></textarea><div class="hint">Leave a blank line between paragraphs.</div></div>
+        <div class="row">
+          <div class="f"><label for="features">Key features</label><textarea id="features" name="features" rows="6"><%= (product.features || []).join('\n') %></textarea><div class="hint">One per line.</div></div>
+          <div class="f"><label for="size_guide">Size guide</label><textarea id="size_guide" name="size_guide" rows="6"><%= (product.size_guide || []).map(r => `${r.label}: ${r.dims}`).join('\n') %></textarea><div class="hint">One size per line, as <em>Size: dimensions</em>.</div></div>
+        </div>
+        <div class="row">
+          <div class="f"><label for="whats_included">What's included</label><input id="whats_included" name="whats_included" value="<%= product.whats_included %>"></div>
+          <div class="f"><label for="care">Care instructions</label><input id="care" name="care" value="<%= product.care %>"></div>
+        </div>
+      </div>
+
+      <div class="card flush" id="variants">
+        <div style="padding:18px 18px 0"><h2>Options &amp; variants</h2>
+          <p class="muted small">Each row is one sellable version of the product (e.g. Double / Navy) with its own price, SKU and stock. Prices include VAT; cost is your trade price excluding VAT.</p>
+          <div class="row3">
+            <% for (let i = 0; i < 3; i++) { %>
+              <div class="f"><label for="opt<%= i + 1 %>">Option <%= i + 1 %> name</label><input id="opt<%= i + 1 %>" name="option<%= i + 1 %>_name" value="<%= names[i] || '' %>" placeholder="<%= ['Size', 'Colour', 'Tog'][i] %>" data-option-name="<%= i %>"></div>
+            <% } %>
+          </div>
+        </div>
+        <div class="variant-tools">
+          <div class="f" style="flex:1;min-width:220px"><label>Generate combinations</label><input type="text" data-gen-values placeholder="Values per option, separated by | e.g. Single, Double | White, Navy"></div>
+          <div class="f"><label>Price £</label><input type="text" data-gen-price style="width:90px" placeholder="0.00"></div>
+          <button class="btn btn-outline btn-sm" type="button" data-gen>Add missing rows</button>
+          <span style="flex-basis:100%"></span>
+          <div class="f"><label>Set price where</label><select data-bulk-option><% names.forEach((n, i) => { %><option value="<%= i + 1 %>"><%= n %></option><% }) %></select></div>
+          <div class="f"><label>equals</label><input type="text" data-bulk-value style="width:150px" placeholder="e.g. Double" list="bulk-values"><datalist id="bulk-values"></datalist></div>
+          <div class="f"><label>Price £</label><input type="text" data-bulk-price style="width:90px" placeholder="0.00"></div>
+          <button class="btn btn-outline btn-sm" type="button" data-bulk>Apply</button>
+        </div>
+        <div class="table-wrap">
+          <table class="t" data-variant-table>
+            <thead><tr>
+              <th>SKU</th>
+              <% for (let i = 0; i < 3; i++) { %><th data-opt-col="<%= i %>"><%= names[i] || 'Option ' + (i + 1) %></th><% } %>
+              <th>Price £</th><th>Was £</th><th>Cost £</th><th>Stock</th><th>Low at</th><th>Live</th><th></th>
+            </tr></thead>
+            <tbody>
+              <% const rows = variants.length ? variants : [{}]; rows.forEach(v => { %>
+                <tr>
+                  <td><input type="hidden" name="v_id" value="<%= v.id || '' %>"><input type="text" name="v_sku" value="<%= v.sku || '' %>" style="min-width:140px"></td>
+                  <% for (let i = 1; i <= 3; i++) { %><td data-opt-col="<%= i - 1 %>"><input type="text" name="v_option<%= i %>" value="<%= v['option' + i] || '' %>"></td><% } %>
+                  <td><input type="text" name="v_price" value="<%= pounds(v.price_pence) %>" inputmode="decimal" style="width:80px"></td>
+                  <td><input type="text" name="v_compare" value="<%= pounds(v.compare_at_pence) %>" inputmode="decimal" style="width:80px"></td>
+                  <td><input type="text" name="v_cost" value="<%= pounds(v.cost_pence) %>" inputmode="decimal" style="width:80px"></td>
+                  <td><input type="number" name="v_stock" value="<%= v.stock ?? 0 %>" style="width:76px"></td>
+                  <td><input type="number" name="v_low" value="<%= v.low_stock_threshold ?? 5 %>" style="width:64px"></td>
+                  <td><input type="hidden" name="v_active" value="<%= v.is_active === false ? '0' : '1' %>"><input type="checkbox" data-active <%= v.is_active === false ? '' : 'checked' %> aria-label="Live"></td>
+                  <td><input type="hidden" name="v_remove" value="0"><button class="btn btn-danger btn-sm" type="button" data-remove-row title="Remove variant">✕</button></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+        <div style="padding:12px 18px"><button class="btn btn-outline btn-sm" type="button" data-add-row>+ Add variant</button></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <h2>Visibility</h2>
+        <input type="hidden" name="is_active" value="0"><label class="check"><input type="checkbox" name="is_active" value="1" <%= product.is_active ? 'checked' : '' %>> Live in shop</label>
+        <input type="hidden" name="is_featured" value="0"><label class="check"><input type="checkbox" name="is_featured" value="1" <%= product.is_featured ? 'checked' : '' %>> Featured on homepage</label>
+        <div class="f" style="margin-top:12px"><label for="category_id">Category</label>
+          <select id="category_id" name="category_id">
+            <option value="">— None —</option>
+            <% categories.forEach(c => { %><option value="<%= c.id %>" <%= product.category_id === c.id ? 'selected' : '' %>><%= c.parent_id ? '— ' : '' %><%= c.name %></option><% }) %>
+          </select>
+        </div>
+        <div class="f"><label for="slug">URL slug</label><input id="slug" name="slug" value="<%= product.slug %>" placeholder="auto from name"><div class="hint"><%= siteUrl.replace(/^https?:\/\//, '') %>/p/<strong><%= product.slug || '…' %></strong></div></div>
+        <div class="f"><label for="placeholder_kind">Placeholder image style</label>
+          <select id="placeholder_kind" name="placeholder_kind"><% kinds.forEach(k => { %><option <%= product.placeholder_kind === k ? 'selected' : '' %>><%= k %></option><% }) %></select>
+          <div class="hint">Used until you upload photos.</div></div>
+      </div>
+      <div class="card">
+        <h2>Search engines</h2>
+        <div class="f"><label for="meta_title">Page title</label><input id="meta_title" name="meta_title" value="<%= product.meta_title %>" placeholder="Defaults to product name"></div>
+        <div class="f"><label for="meta_description">Meta description</label><textarea id="meta_description" name="meta_description" rows="3" placeholder="Defaults to the tagline and description"><%= product.meta_description %></textarea></div>
+      </div>
+    </div>
+  </div>
+  <div class="sticky-save">
+    <button class="btn btn-primary" type="submit"><%= product.id ? 'Save product' : 'Create product' %></button>
+  </div>
+</form>
+
+<% if (product.id) { %>
+<div class="card" id="images">
+  <h2>Images</h2>
+  <form method="post" action="/admin/products/<%= product.id %>/images" enctype="multipart/form-data" class="dropzone" data-dropzone>
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <p style="margin:0 0 10px"><strong>Upload photos</strong> <span class="muted">(JPG, PNG or WebP, up to 15MB each; resized automatically)</span></p>
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;align-items:center">
+      <input type="file" name="images" accept="image/jpeg,image/png,image/webp,image/avif" multiple required>
+      <% if (colourValues.length) { %>
+        <select name="colour" style="height:38px;border:1px solid #cfd4de;border-radius:8px;padding:0 10px">
+          <option value="">All colours</option>
+          <% colourValues.forEach(c => { %><option><%= c %></option><% }) %>
+        </select>
+      <% } %>
+      <button class="btn btn-primary" type="submit">Upload</button>
+    </div>
+    <p class="small muted" style="margin:10px 0 0">Tag a photo with a colour and it'll show when a customer picks that colour. Untagged photos show for every colour.</p>
+  </form>
+
+  <% if (images.length) { %>
+    <form method="post" action="/admin/products/<%= product.id %>/images/update" style="margin-top:16px">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="img-grid">
+        <% images.forEach((img, i) => { %>
+          <div class="img-item">
+            <img src="<%= img.thumb_url %>" alt="<%= img.alt %>">
+            <div class="meta">
+              <input type="hidden" name="img_id" value="<%= img.id %>">
+              <input name="img_alt" value="<%= img.alt %>" placeholder="Alt text" aria-label="Alt text">
+              <% if (colourValues.length) { %>
+                <select name="img_colour" aria-label="Colour"><option value="">All colours</option><% colourValues.forEach(c => { %><option <%= img.colour === c ? 'selected' : '' %>><%= c %></option><% }) %></select>
+              <% } else { %><input type="hidden" name="img_colour" value=""><% } %>
+              <input name="img_sort" type="number" value="<%= img.sort_order %>" aria-label="Order" title="Order (lowest first)">
+              <button class="btn btn-danger btn-sm" type="submit" formaction="/admin/products/<%= product.id %>/images/<%= img.id %>/delete" data-confirm="Delete this image?">Delete</button>
+            </div>
+          </div>
+        <% }) %>
+      </div>
+      <button class="btn btn-outline" type="submit" style="margin-top:12px">Save image details</button>
+    </form>
+  <% } else { %>
+    <p class="muted" style="margin:14px 0 0">No photos yet, so the shop is showing a generic illustration.</p>
+  <% } %>
+</div>
+
+<div class="card" style="border-color:#f1c7c3">
+  <h2>Delete product</h2>
+  <p class="muted">Removes the product, its variants and images. Past orders keep their details. To hide it temporarily, untick “Live in shop” instead.</p>
+  <form method="post" action="/admin/products/<%= product.id %>/delete" data-confirm="Delete <%= product.name %>? This can't be undone.">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <button class="btn btn-danger" type="submit">Delete product</button>
+  </form>
+</div>
+<% } else { %>
+  <p class="muted">Save the product first, then you can upload images.</p>
+<% } %>

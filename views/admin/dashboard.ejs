@@ -1,0 +1,71 @@
+<div class="topbar"><h1>Dashboard</h1><div class="actions"><a class="btn btn-outline" href="/admin/products/new">Add product</a><a class="btn btn-primary" href="/admin/orders?status=processing">Orders to dispatch</a></div></div>
+
+<% const missing = []; if (!setup.stripe) missing.push('Stripe keys'); if (!setup.paypal) missing.push('PayPal keys'); %>
+<% if (missing.length || setup.testPayments) { %>
+  <div class="alert alert-warn">
+    <% if (missing.length) { %><strong>Setup needed:</strong> add your <%= missing.join(' and ') %> to the server's <code>.env</code> file so customers can pay. <a href="/admin/settings">See settings</a>.<% } %>
+    <% if (setup.testPayments) { %> <strong>Test payments are switched on</strong>; customers can place orders without paying. Set <code>ENABLE_TEST_PAYMENT=false</code> before going live.<% } %>
+  </div>
+<% } %>
+<% if (!setup.images) { %><div class="alert alert-warn">All products are using generic placeholder images. Open a product to upload real photos. You can tag each photo with a colour so it shows when that colour is selected.</div><% } %>
+
+<div class="stats">
+  <div class="stat"><div class="label">Today's sales</div><div class="value"><%= money(stats.today_revenue) %></div><div class="small muted"><%= stats.today_orders %> order<%= stats.today_orders === 1 ? '' : 's' %></div></div>
+  <div class="stat"><div class="label">Last 30 days</div><div class="value"><%= money(stats.month_revenue) %></div><div class="small muted"><%= stats.month_orders %> paid orders</div></div>
+  <div class="stat"><a href="/admin/orders?status=processing"><div class="label">To dispatch</div><div class="value"><%= counts.to_dispatch %></div><div class="small muted">Paid, not yet sent</div></a></div>
+  <div class="stat"><a href="/admin/inventory?filter=low"><div class="label">Low stock variants</div><div class="value"><%= counts.low_stock %></div><div class="small muted">At or below threshold</div></a></div>
+</div>
+
+<div class="grid3">
+  <div>
+    <div class="card">
+      <h2>Sales, last 14 days</h2>
+      <% const maxRev = Math.max(1, ...daily.map(d => d.revenue)); %>
+      <div class="chart" role="img" aria-label="Daily revenue for the last 14 days">
+        <% daily.forEach(d => { %><div class="bar" title="<%= d.day %>: <%= money(d.revenue) %>"><i style="height:<%= Math.round(d.revenue / maxRev * 100) %>%"></i><span><%= d.day.slice(8) %></span></div><% }) %>
+      </div>
+    </div>
+    <div class="card flush">
+      <div style="padding:16px 18px 0;display:flex;justify-content:space-between"><h2>Recent orders</h2><a href="/admin/orders">View all</a></div>
+      <% if (!recent.length) { %><div class="empty">No orders yet.</div><% } else { %>
+      <div class="table-wrap"><table class="t">
+        <thead><tr><th>Order</th><th>Customer</th><th>Date</th><th>Status</th><th class="num">Total</th></tr></thead>
+        <tbody>
+          <% recent.forEach(o => { %>
+            <tr class="click" data-href="/admin/orders/<%= o.id %>">
+              <td><a href="/admin/orders/<%= o.id %>"><strong><%= o.order_number %></strong></a></td>
+              <td><%= o.first_name %> <%= o.last_name %></td>
+              <td class="muted"><%= formatDate(o.created_at) %></td>
+              <td><span class="pill <%= o.status %>"><%= statusLabels[o.status] %></span></td>
+              <td class="num"><%= money(o.total_pence) %></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table></div>
+      <% } %>
+    </div>
+  </div>
+  <div>
+    <div class="card">
+      <h2>Low stock</h2>
+      <% if (!lowStock.length) { %><p class="muted" style="margin:0">Everything is above its low-stock level.</p><% } else { %>
+        <table class="t"><tbody>
+          <% lowStock.forEach(v => { %>
+            <tr><td><a href="/admin/products/<%= v.product_id %>"><%= v.name %></a><div class="small muted"><%= variantLabel(v.option_names, v) %></div></td>
+              <td class="num"><span class="pill <%= v.stock <= 0 ? 'bad' : 'warn' %>"><%= v.stock %></span></td></tr>
+          <% }) %>
+        </tbody></table>
+        <p style="margin:12px 0 0"><a href="/admin/inventory?filter=low">Update stock →</a></p>
+      <% } %>
+    </div>
+    <div class="card">
+      <h2>Store setup</h2>
+      <ul class="setup-list">
+        <li>Stripe payments <span class="pill <%= setup.stripe ? 'ok' : 'bad' %>"><%= setup.stripe ? 'Connected' : 'Not set up' %></span></li>
+        <li>PayPal payments <span class="pill <%= setup.paypal ? 'ok' : 'bad' %>"><%= setup.paypal ? 'Connected' : 'Not set up' %></span></li>
+        <li>Order emails <span class="pill <%= setup.email ? 'ok' : 'warn' %>"><%= setup.email ? 'On' : 'Off' %></span></li>
+        <li>Product photos <span class="pill <%= setup.images ? 'ok' : 'warn' %>"><%= setup.images %> uploaded</span></li>
+      </ul>
+    </div>
+  </div>
+</div>

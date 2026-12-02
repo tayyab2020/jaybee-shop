@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title><%= title %> · Admin · <%= settings.store_name %></title>
+  <link rel="icon" href="<%= brand.customIcon ? brand.icon : '/favicon.ico' %>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/admin.css?v=3">
+</head>
+<body class="<%= themeClass %>">
+<div class="mobile-bar"><button type="button" data-side-toggle aria-label="Menu">☰</button><strong><%= settings.store_name %> admin</strong></div>
+<div class="app">
+  <aside class="side" data-side>
+    <a class="brand" href="/admin"><img src="<%= brand.icon %>" alt=""><span><%= settings.store_name %></span></a>
+    <% const is = (p) => adminPath === p || (p !== '/' && adminPath.startsWith(p)); %>
+    <nav>
+      <a href="/admin" class="<%= adminPath === '/' ? 'active' : '' %>">Dashboard</a>
+      <div class="group">Sales</div>
+      <a href="/admin/orders" class="<%= is('/orders') ? 'active' : '' %>">Orders <% if (counts.to_dispatch) { %><span class="count" title="To dispatch"><%= counts.to_dispatch %></span><% } %></a>
+      <a href="/admin/messages" class="<%= is('/messages') ? 'active' : '' %>">Messages <% if (counts.unread) { %><span class="count"><%= counts.unread %></span><% } %></a>
+      <div class="group">Catalogue</div>
+      <a href="/admin/products" class="<%= is('/products') ? 'active' : '' %>">Products</a>
+      <a href="/admin/inventory" class="<%= is('/inventory') ? 'active' : '' %>">Inventory <% if (counts.low_stock) { %><span class="count" title="Low stock"><%= counts.low_stock %></span><% } %></a>
+      <a href="/admin/categories" class="<%= is('/categories') ? 'active' : '' %>">Categories</a>
+      <div class="group">Store</div>
+      <a href="/admin/settings" class="<%= is('/settings') ? 'active' : '' %>">Settings</a>
+      <a href="/" target="_blank" rel="noopener">View shop ↗</a>
+    </nav>
+    <div class="foot">
+      <div><%= admin.name || admin.email %></div>
+      <a href="/admin/account">Account</a> ·
+      <form method="post" action="/admin/logout" style="display:inline"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn-link" type="submit">Sign out</button></form>
+    </div>
+  </aside>
+  <main class="main">
+    <% if (flash) { %><div class="alert alert-<%= flash.type === 'error' ? 'error' : 'success' %>" role="alert"><%= flash.message %></div><% } %>
+    <%- body %>
+  </main>
+</div>
+<script src="/static/js/admin.js?v=1" defer></script>
+</body>
+</html>

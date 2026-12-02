@@ -1,0 +1,95 @@
+<div class="topbar">
+  <div>
+    <a href="/admin/orders" class="small">← Orders</a>
+    <h1>Order <%= order.order_number %> <span class="pill <%= order.status %>" style="vertical-align:middle"><%= statusLabels[order.status] %></span> <span class="pill <%= order.payment_status %>" style="vertical-align:middle"><%= order.payment_status %></span></h1>
+    <div class="muted small">Placed <%= formatDate(order.created_at) %><% if (order.paid_at) { %> · Paid <%= formatDate(order.paid_at) %> via <%= order.payment_method %><% } %></div>
+  </div>
+  <div class="actions">
+    <a class="btn btn-outline" href="/admin/orders/<%= order.id %>/packing-slip" target="_blank" rel="noopener">Print packing slip</a>
+  </div>
+</div>
+
+<div class="grid3">
+  <div>
+    <div class="card flush">
+      <table class="t">
+        <thead><tr><th>Item</th><th>SKU</th><th class="num">Price</th><th class="num">Qty</th><th class="num">Total</th></tr></thead>
+        <tbody>
+          <% order.items.forEach(i => { %>
+            <tr>
+              <td><% if (i.product_id) { %><a href="/admin/products/<%= i.product_id %>"><%= i.product_name %></a><% } else { %><%= i.product_name %><% } %><div class="small muted"><%= i.variant_label %></div></td>
+              <td class="small"><%= i.sku %></td>
+              <td class="num"><%= money(i.unit_price_pence) %></td>
+              <td class="num"><%= i.quantity %></td>
+              <td class="num"><%= money(i.line_total_pence) %></td>
+            </tr>
+          <% }) %>
+          <tr><td colspan="4" class="num muted">Subtotal</td><td class="num"><%= money(order.subtotal_pence) %></td></tr>
+          <tr><td colspan="4" class="num muted"><%= order.shipping_label %></td><td class="num"><%= money(order.shipping_pence) %></td></tr>
+          <tr><td colspan="4" class="num"><strong>Total</strong></td><td class="num"><strong><%= money(order.total_pence) %></strong></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>Update order</h2>
+      <form method="post" action="/admin/orders/<%= order.id %>/status">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <div class="row3">
+          <div class="f"><label for="status">Status</label>
+            <select id="status" name="status">
+              <% statuses.forEach(s => { %><option value="<%= s %>" <%= order.status === s ? 'selected' : '' %>><%= statusLabels[s] %></option><% }) %>
+            </select>
+          </div>
+          <div class="f"><label for="carrier">Carrier</label><input id="carrier" name="carrier" list="carriers" value="<%= order.carrier %>" placeholder="e.g. Royal Mail">
+            <datalist id="carriers"><option>Royal Mail</option><option>Evri</option><option>DPD</option><option>Yodel</option><option>Parcelforce</option><option>DHL</option></datalist></div>
+          <div class="f"><label for="tracking">Tracking number</label><input id="tracking" name="tracking_number" value="<%= order.tracking_number %>"></div>
+        </div>
+        <label class="check"><input type="checkbox" name="notify" value="1" checked> Email the customer when marked as dispatched</label>
+        <input type="hidden" name="restock" value="0"><label class="check"><input type="checkbox" name="restock" value="1" checked> Return items to stock if cancelled or refunded</label>
+        <p class="small muted">Refunds themselves are issued in your Stripe or PayPal dashboard; marking the order “Refunded” here records it and returns stock.</p>
+        <button class="btn btn-primary" type="submit">Save changes</button>
+      </form>
+    </div>
+
+    <% if (order.payment_status !== 'paid') { %>
+    <div class="card">
+      <h2>Payment not received</h2>
+      <p class="muted">The customer started checkout but payment hasn't been confirmed. If you've received payment another way (e.g. bank transfer), you can mark it as paid. This deducts stock.</p>
+      <form method="post" action="/admin/orders/<%= order.id %>/mark-paid" style="display:flex;gap:8px;flex-wrap:wrap" data-confirm="Mark this order as paid and deduct stock?">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <input name="reference" placeholder="Payment reference" style="height:38px;border:1px solid #cfd4de;border-radius:8px;padding:0 10px">
+        <button class="btn btn-outline" type="submit">Mark as paid</button>
+      </form>
+    </div>
+    <% } %>
+  </div>
+
+  <div>
+    <div class="card">
+      <h2>Customer</h2>
+      <p style="margin:0 0 6px"><strong><%= order.first_name %> <%= order.last_name %></strong></p>
+      <p style="margin:0 0 6px"><a href="mailto:<%= order.email %>"><%= order.email %></a></p>
+      <% if (order.phone) { %><p style="margin:0"><a href="tel:<%= order.phone %>"><%= order.phone %></a></p><% } %>
+      <h3 style="margin-top:16px">Delivery address</h3>
+      <p style="margin:0"><%= order.address1 %><br><% if (order.address2) { %><%= order.address2 %><br><% } %><%= order.city %><br><% if (order.county) { %><%= order.county %><br><% } %><strong><%= order.postcode %></strong></p>
+      <% if (order.customer_note) { %><h3 style="margin-top:16px">Delivery instructions</h3><p style="margin:0;white-space:pre-line"><%= order.customer_note %></p><% } %>
+      <h3 style="margin-top:16px">Payment</h3>
+      <p class="small" style="margin:0"><%= order.payment_method || '—' %><% if (order.payment_ref) { %><br><span class="muted">Ref: <%= order.payment_ref %></span><% } %></p>
+    </div>
+    <div class="card">
+      <h2>Internal note</h2>
+      <form method="post" action="/admin/orders/<%= order.id %>/note">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <div class="f"><textarea name="admin_note" rows="3" placeholder="Only visible to staff"><%= order.admin_note %></textarea></div>
+        <button class="btn btn-outline btn-sm" type="submit">Save note</button>
+      </form>
+    </div>
+    <div class="card">
+      <h2>History</h2>
+      <ul class="timeline">
+        <% events.forEach(e => { %><li><%= e.message %><time><%= formatDate(e.created_at) %><%= e.admin_name ? ' · ' + e.admin_name : '' %></time></li><% }) %>
+      </ul>
+    </div>
+  </div>
+</div>

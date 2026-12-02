@@ -1,0 +1,20 @@
+<article class="card">
+  <a class="card-media" href="/p/<%= p.slug %>" tabindex="-1" aria-hidden="true">
+    <% if (!p.in_stock) { %><span class="badge badge-out">Out of stock</span>
+    <% } else if (p.max_compare && p.max_compare > p.min_price) { %><span class="badge badge-sale">Sale</span><% } %>
+    <img src="<%= p.image %>" alt="" loading="lazy" width="600" height="600">
+    <% if (p.imageAlt) { %><img class="alt" src="<%= p.imageAlt %>" alt="" loading="lazy" width="600" height="600"><% } %>
+  </a>
+  <h3 class="card-title"><a href="/p/<%= p.slug %>"><%= p.name %></a></h3>
+  <% if (p.subtitle) { %><div class="card-sub"><%= p.subtitle %></div><% } %>
+  <div class="card-price"><% if (p.hasRange) { %><span class="from">from</span><% } %><%= money(p.min_price) %></div>
+  <div class="card-meta">
+    <% if (p.colours.length) { %>
+      <span class="swatches-mini" aria-label="<%= p.colours.length %> colours">
+        <% p.colours.slice(0, 6).forEach(c => { %><i style="background:<%= c.hex %>" title="<%= c.name %>"></i><% }) %>
+        <% if (p.colours.length > 6) { %><em>+<%= p.colours.length - 6 %></em><% } %>
+      </span>
+    <% } else { %><span></span><% } %>
+    <% if (p.sizeCount > 1) { %><span class="card-sizes"><%= p.sizeCount %> sizes</span><% } %>
+  </div>
+</article>

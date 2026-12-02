@@ -1,0 +1,12 @@
+<div class="topbar"><h1>Your account</h1></div>
+<div class="card" style="max-width:520px">
+  <form method="post" action="/admin/account">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="f"><label>Email</label><input value="<%= admin.email %>" disabled></div>
+    <div class="f"><label for="a-name">Name</label><input id="a-name" name="name" value="<%= admin.name %>"></div>
+    <div class="f"><label for="a-cur">Current password</label><input id="a-cur" name="current_password" type="password" required autocomplete="current-password"></div>
+    <div class="f"><label for="a-new">New password</label><input id="a-new" name="new_password" type="password" required minlength="10" autocomplete="new-password"><div class="hint">At least 10 characters.</div></div>
+    <div class="f"><label for="a-conf">Confirm new password</label><input id="a-conf" name="confirm_password" type="password" required autocomplete="new-password"></div>
+    <button class="btn btn-primary" type="submit">Change password</button>
+  </form>
+</div>

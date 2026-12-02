@@ -1,0 +1,59 @@
+<%
+  const link = (over) => {
+    const u = new URLSearchParams();
+    const vals = { q, category: cat || '', status, page: 1, ...over };
+    for (const [k, v] of Object.entries(vals)) if (v && !(k === 'page' && v === 1)) u.set(k, v);
+    const s = u.toString();
+    return '/admin/products' + (s ? '?' + s : '');
+  };
+%>
+<div class="topbar"><h1>Products</h1><div class="actions"><a class="btn btn-primary" href="/admin/products/new">Add product</a></div></div>
+<nav class="tabs">
+  <a href="<%= link({ status: '' }) %>" class="<%= !status ? 'active' : '' %>">All<span class="n"><%= tabCounts.all %></span></a>
+  <a href="<%= link({ status: 'live' }) %>" class="<%= status === 'live' ? 'active' : '' %>">Live<span class="n"><%= tabCounts.live %></span></a>
+  <a href="<%= link({ status: 'hidden' }) %>" class="<%= status === 'hidden' ? 'active' : '' %>">Hidden<span class="n"><%= tabCounts.hidden %></span></a>
+</nav>
+<form class="filters" method="get">
+  <% if (status) { %><input type="hidden" name="status" value="<%= status %>"><% } %>
+  <input type="search" name="q" value="<%= q %>" placeholder="Search by name or SKU">
+  <select name="category" data-auto-submit>
+    <option value="">All categories</option>
+    <% categories.forEach(c => { %><option value="<%= c.id %>" <%= cat === c.id ? 'selected' : '' %>><%= c.parent_id ? '— ' : '' %><%= c.name %></option><% }) %>
+  </select>
+  <button class="btn btn-outline" type="submit">Filter</button>
+  <% if (q || cat) { %><a class="btn btn-link" href="<%= link({ q: '', category: '' }) %>">Clear</a><% } %>
+</form>
+<div class="card flush">
+  <% if (!list.length) { %><div class="empty">No products found.</div><% } else { %>
+  <div class="table-wrap"><table class="t">
+    <thead><tr><th></th><th>Product</th><th>Category</th><th class="num">Variants</th><th class="num">Stock</th><th class="num">Price</th><th>Status</th></tr></thead>
+    <tbody>
+      <% list.forEach(p => { %>
+        <tr class="click" data-href="/admin/products/<%= p.id %>">
+          <td style="width:56px"><img class="thumb" src="<%= p.image || placeholderUrl(p.placeholder_kind, 'White') %>" alt=""></td>
+          <td><a href="/admin/products/<%= p.id %>"><strong><%= p.name %></strong></a><% if (p.is_featured) { %> <span class="pill">Featured</span><% } %><% if (!p.image) { %><div class="small muted">Placeholder image</div><% } %></td>
+          <td><%= p.category || '—' %></td>
+          <td class="num"><%= p.variant_count %></td>
+          <td class="num"><%= p.stock %><% if (p.low) { %> <span class="pill warn" title="Variants at or below low-stock level"><%= p.low %> low</span><% } %></td>
+          <td class="num"><%= p.min_price == null ? '—' : p.min_price === p.max_price ? money(p.min_price) : `${money(p.min_price)} – ${money(p.max_price)}` %></td>
+          <td><span class="pill <%= p.is_active ? 'ok' : '' %>"><%= p.is_active ? 'Live' : 'Hidden' %></span></td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table></div>
+  <% } %>
+</div>
+<% if (pages > 1) { %>
+  <nav class="pager" aria-label="Pages">
+    <span class="muted small">Showing <%= (page - 1) * perPage + 1 %>–<%= Math.min(page * perPage, total) %> of <%= total %></span>
+    <div class="pager-links">
+      <% if (page > 1) { %><a class="btn btn-outline btn-sm" href="<%= link({ page: page - 1 }) %>" rel="prev">← Previous</a><% } %>
+      <% for (let n = 1; n <= pages; n++) { %>
+        <% if (n === page) { %><span class="btn btn-primary btn-sm" aria-current="page"><%= n %></span>
+        <% } else if (n === 1 || n === pages || Math.abs(n - page) <= 2) { %><a class="btn btn-outline btn-sm" href="<%= link({ page: n }) %>"><%= n %></a>
+        <% } else if (Math.abs(n - page) === 3) { %><span class="muted">…</span><% } %>
+      <% } %>
+      <% if (page < pages) { %><a class="btn btn-outline btn-sm" href="<%= link({ page: page + 1 }) %>" rel="next">Next →</a><% } %>
+    </div>
+  </nav>
+<% } %>

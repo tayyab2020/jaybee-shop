@@ -1,0 +1,39 @@
+<div class="topbar"><h1>Orders</h1></div>
+<nav class="tabs">
+  <a href="/admin/orders" class="<%= !status ? 'active' : '' %>">All<span class="n"><%= Object.values(tabs).reduce((a, b) => a + b, 0) %></span></a>
+  <% statuses.forEach(s => { %><a href="/admin/orders?status=<%= s %>" class="<%= status === s ? 'active' : '' %>"><%= statusLabels[s] %><span class="n"><%= tabs[s] || 0 %></span></a><% }) %>
+</nav>
+<form class="filters" method="get">
+  <% if (status) { %><input type="hidden" name="status" value="<%= status %>"><% } %>
+  <input type="search" name="q" value="<%= q %>" placeholder="Search order number, name, email, postcode">
+  <button class="btn btn-outline" type="submit">Search</button>
+  <% if (q) { %><a class="btn btn-link" href="/admin/orders<%= status ? '?status=' + status : '' %>">Clear</a><% } %>
+</form>
+<div class="card flush">
+  <% if (!list.length) { %><div class="empty">No orders found.</div><% } else { %>
+  <div class="table-wrap"><table class="t">
+    <thead><tr><th>Order</th><th>Date</th><th>Customer</th><th>Postcode</th><th>Items</th><th>Payment</th><th>Status</th><th class="num">Total</th></tr></thead>
+    <tbody>
+      <% list.forEach(o => { %>
+        <tr class="click" data-href="/admin/orders/<%= o.id %>">
+          <td><a href="/admin/orders/<%= o.id %>"><strong><%= o.order_number %></strong></a></td>
+          <td class="muted"><%= formatDate(o.created_at) %></td>
+          <td><%= o.first_name %> <%= o.last_name %><div class="small muted"><%= o.email %></div></td>
+          <td><%= o.postcode %></td>
+          <td><%= o.item_count %></td>
+          <td><span class="pill <%= o.payment_status %>"><%= o.payment_status %></span> <span class="small muted"><%= o.payment_method %></span></td>
+          <td><span class="pill <%= o.status %>"><%= statusLabels[o.status] %></span></td>
+          <td class="num"><strong><%= money(o.total_pence) %></strong></td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table></div>
+  <% } %>
+</div>
+<% if (pages > 1) { const qs = (n) => { const u = new URLSearchParams(); if (status) u.set('status', status); if (q) u.set('q', q); u.set('page', n); return '?' + u; }; %>
+  <div style="display:flex;gap:8px;justify-content:center">
+    <% if (page > 1) { %><a class="btn btn-outline btn-sm" href="<%= qs(page - 1) %>">← Previous</a><% } %>
+    <span class="muted small" style="align-self:center">Page <%= page %> of <%= pages %></span>
+    <% if (page < pages) { %><a class="btn btn-outline btn-sm" href="<%= qs(page + 1) %>">Next →</a><% } %>
+  </div>
+<% } %>

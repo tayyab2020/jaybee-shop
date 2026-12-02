@@ -1,0 +1,66 @@
+<div class="listing">
+  <aside>
+    <form class="filters" id="filters" method="get" data-auto-submit>
+      <% if (locals.q) { %><input type="hidden" name="q" value="<%= q %>"><% } %>
+      <input type="hidden" name="sort" value="<%= sort %>">
+      <% if (facets.sizes.length) { %>
+        <fieldset>
+          <legend>Size</legend>
+          <% facets.sizes.forEach(s => { %>
+            <label class="check"><input type="checkbox" name="size" value="<%= s %>" <%= selected.sizes.includes(s) ? 'checked' : '' %>> <%= s %></label>
+          <% }) %>
+        </fieldset>
+      <% } %>
+      <% if (facets.colours.length) { %>
+        <fieldset>
+          <legend>Colour</legend>
+          <div class="colour-filter">
+            <% facets.colours.forEach(c => { %>
+              <label class="check"><input type="checkbox" name="colour" value="<%= c %>" <%= selected.colours.includes(c) ? 'checked' : '' %>><span class="dot" style="background:<%= swatch(c) %>"></span><%= c %></label>
+            <% }) %>
+          </div>
+        </fieldset>
+      <% } %>
+      <div class="actions">
+        <button class="btn btn-dark" type="submit" data-js-hide>Apply</button>
+        <% if (selected.sizes.length || selected.colours.length) { %><a class="btn btn-outline" href="?<%= locals.q ? 'q=' + encodeURIComponent(q) : '' %>">Clear filters</a><% } %>
+      </div>
+    </form>
+  </aside>
+  <div>
+    <div class="toolbar">
+      <div style="display:flex;gap:12px;align-items:center">
+        <button class="btn btn-outline filter-toggle" type="button" aria-controls="filters" aria-expanded="false" data-filter-toggle style="min-height:40px">
+          <%- include('icon', { name: 'filter', cls: 'icon-sm' }) %> Filter<% if (selected.sizes.length + selected.colours.length) { %> (<%= selected.sizes.length + selected.colours.length %>)<% } %>
+        </button>
+        <span class="muted small"><%= total %> product<%= total === 1 ? '' : 's' %></span>
+      </div>
+      <form method="get" data-auto-submit>
+        <% if (locals.q) { %><input type="hidden" name="q" value="<%= q %>"><% } %>
+        <% selected.sizes.forEach(s => { %><input type="hidden" name="size" value="<%= s %>"><% }) %>
+        <% selected.colours.forEach(c => { %><input type="hidden" name="colour" value="<%= c %>"><% }) %>
+        <label class="sr-only" for="sort">Sort by</label>
+        <select id="sort" name="sort">
+          <option value="featured" <%= sort === 'featured' ? 'selected' : '' %>>Recommended</option>
+          <option value="price-asc" <%= sort === 'price-asc' ? 'selected' : '' %>>Price: low to high</option>
+          <option value="price-desc" <%= sort === 'price-desc' ? 'selected' : '' %>>Price: high to low</option>
+          <option value="newest" <%= sort === 'newest' ? 'selected' : '' %>>Newest</option>
+          <option value="name" <%= sort === 'name' ? 'selected' : '' %>>Name A–Z</option>
+        </select>
+        <noscript><button class="btn btn-outline" type="submit">Sort</button></noscript>
+      </form>
+    </div>
+    <% if (products.length) { %>
+      <div class="grid grid-3">
+        <% products.forEach(p => { %><%- include('card', { p }) %><% }) %>
+      </div>
+      <%- include('pagination', { page, pages, query }) %>
+    <% } else { %>
+      <div class="empty">
+        <h3>No products match those filters</h3>
+        <p class="muted">Try removing a filter, or browse all our bedding.</p>
+        <a class="btn btn-dark" href="/shop">Shop all products</a>
+      </div>
+    <% } %>
+  </div>
+</div>

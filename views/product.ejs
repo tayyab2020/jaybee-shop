@@ -1,0 +1,147 @@
+<%
+  const sizeOpt = product.options.find(o => /size/i.test(o.name));
+  const firstImage = product.images.length
+    ? (product.images.find(i => !i.colour || i.colour === product.defaultColour) || product.images[0]).url
+    : (product.placeholders[product.defaultColour] || product.placeholders._default);
+  const jsonData = {
+    id: product.id,
+    optionNames: product.option_names,
+    variants: product.variants.map(v => ({ id: v.id, o: [v.option1, v.option2, v.option3].slice(0, product.option_names.length), price: v.price_pence, was: v.compare_at_pence, stock: v.stock })),
+    images: product.images.map(i => ({ url: i.url, thumb: i.thumb_url, alt: i.alt, colour: i.colour })),
+    placeholders: product.placeholders,
+    defaultColour: product.defaultColour,
+  };
+  const ld = {
+    '@context': 'https://schema.org', '@type': 'Product', name: product.name, description: product.description,
+    image: product.images.length ? product.images.map(i => siteUrl + i.url) : undefined,
+    brand: { '@type': 'Brand', name: settings.store_name }, sku: product.variants[0] && product.variants[0].sku,
+    offers: { '@type': 'AggregateOffer', priceCurrency: 'GBP', lowPrice: (Math.min(...product.variants.map(v => v.price_pence)) / 100).toFixed(2), highPrice: (Math.max(...product.variants.map(v => v.price_pence)) / 100).toFixed(2), offerCount: product.variants.length, availability: product.inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock' },
+  };
+%>
+<div class="wrap">
+  <nav class="crumbs" aria-label="Breadcrumb">
+    <ol>
+      <li><a href="/">Home</a></li>
+      <% if (parentCategory) { %><li><a href="/c/<%= parentCategory.slug %>"><%= parentCategory.name %></a></li><% } %>
+      <% if (product.category_slug) { %><li><a href="/c/<%= product.category_slug %>"><%= product.category_name %></a></li><% } %>
+      <li aria-current="page"><%= product.name %></li>
+    </ol>
+  </nav>
+
+  <div class="pdp" data-product>
+    <div class="gallery">
+      <div class="gallery-main"><img src="<%= firstImage %>" alt="<%= product.name %>" width="1000" height="1000" data-main-image fetchpriority="high"></div>
+      <div class="thumbs" data-thumbs></div>
+    </div>
+
+    <div class="pdp-info">
+      <% if (product.category_slug) { %><a class="eyebrow" href="/c/<%= product.category_slug %>"><%= product.category_name %></a><% } %>
+      <h1><%= product.name %></h1>
+      <% if (product.subtitle) { %><p class="subtitle"><%= product.subtitle %></p><% } %>
+
+      <div class="price-row">
+        <span class="price" data-price><%= product.variants.length > 1 && product.variants.some(v => v.price_pence !== product.minPrice) ? 'From ' : '' %><%= money(product.minPrice) %></span>
+        <span class="price-was" data-was hidden></span>
+        <span class="price-save" data-save hidden></span>
+        <span class="price-vat">inc. VAT</span>
+      </div>
+
+      <form action="/cart/add" method="post" data-add-form>
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <input type="hidden" name="variant_id" value="<%= product.variants.length === 1 ? product.variants[0].id : '' %>" data-variant-input>
+
+        <% product.options.forEach(opt => { if (opt.values.length < 1) return; %>
+          <fieldset class="opt" data-option="<%= opt.index %>">
+            <legend><%= opt.name %>:<span class="val" data-option-label><%= opt.values.length === 1 ? opt.values[0].value : 'Choose' %></span>
+              <% if (opt === sizeOpt && product.size_guide.length) { %><a class="size-guide-link" href="#size-guide" data-open-size-guide>Size guide</a><% } %>
+            </legend>
+            <div class="opt-values">
+              <% opt.values.forEach(v => { %>
+                <% if (opt.isColour) { %>
+                  <button type="button" class="swatch-btn" style="background:<%= v.hex %>" data-value="<%= v.value %>" aria-pressed="false" title="<%= v.value %>"><span class="sr-only"><%= v.value %></span></button>
+                <% } else { %>
+                  <button type="button" class="opt-btn" data-value="<%= v.value %>" aria-pressed="false"><%= v.value %></button>
+                <% } %>
+              <% }) %>
+            </div>
+          </fieldset>
+        <% }) %>
+
+        <div class="stock" data-stock hidden></div>
+
+        <div class="buy-row">
+          <div class="qty">
+            <button type="button" data-qty="-1" aria-label="Decrease quantity">−</button>
+            <input type="number" name="qty" value="1" min="1" max="50" inputmode="numeric" aria-label="Quantity" data-qty-input>
+            <button type="button" data-qty="1" aria-label="Increase quantity">+</button>
+          </div>
+          <button class="btn btn-primary btn-lg" type="submit" data-add-btn>Add to basket</button>
+        </div>
+      </form>
+
+      <ul class="pdp-assure">
+        <li><%- include('partials/icon', { name: 'truck' }) %><span><%= settings.free_shipping_threshold_pence > 0 ? `Free UK delivery on orders over ${moneyShort(settings.free_shipping_threshold_pence)}` : 'Tracked UK delivery' %>. Standard delivery <%= money(settings.shipping_standard_pence) %>.</span></li>
+        <li><%- include('partials/icon', { name: 'return' }) %><span>Changed your mind? <a href="/returns">Returns are simple</a>.</span></li>
+        <li><%- include('partials/icon', { name: 'lock' }) %><span>Secure checkout with card, Apple Pay, Google Pay or PayPal.</span></li>
+      </ul>
+
+      <div class="acc">
+        <details open>
+          <summary>Description</summary>
+          <div class="acc-body"><% product.description.split(/\n{2,}/).forEach(para => { %><p><%= para %></p><% }) %></div>
+        </details>
+        <% if (product.features.length) { %>
+        <details open>
+          <summary>Key features</summary>
+          <div class="acc-body"><ul class="ticks"><% product.features.forEach(f => { %><li><%= f %></li><% }) %></ul></div>
+        </details>
+        <% } %>
+        <% if (product.whats_included) { %>
+        <details>
+          <summary>What's included</summary>
+          <div class="acc-body"><p style="margin:0"><%= product.whats_included %></p></div>
+        </details>
+        <% } %>
+        <% if (product.size_guide.length) { %>
+        <details id="size-guide">
+          <summary>Size guide</summary>
+          <div class="acc-body">
+            <table class="table"><thead><tr><th>Size</th><th>Dimensions</th></tr></thead>
+              <tbody><% product.size_guide.forEach(r => { %><tr><td><%= r.label %></td><td><%= r.dims %></td></tr><% }) %></tbody></table>
+            <p class="small muted" style="margin:10px 0 0">Not sure? See our <a href="/size-guide">full bed size guide</a>.</p>
+          </div>
+        </details>
+        <% } %>
+        <% if (product.care) { %>
+        <details>
+          <summary>Care</summary>
+          <div class="acc-body"><p style="margin:0"><%= product.care %></p></div>
+        </details>
+        <% } %>
+        <details>
+          <summary>Delivery &amp; returns</summary>
+          <div class="acc-body">
+            <p><%= settings.shipping_standard_label %>: <%= money(settings.shipping_standard_pence) %><% if (settings.free_shipping_threshold_pence > 0) { %>, free on orders over <%= moneyShort(settings.free_shipping_threshold_pence) %><% } %>.<br>
+            <%= settings.shipping_express_label %>: <%= money(settings.shipping_express_pence) %>.</p>
+            <p style="margin:0">See <a href="/delivery">delivery</a> and <a href="/returns">returns</a> for full details.</p>
+          </div>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <% if (related.length) { %>
+    <section class="section" style="padding-top:8px">
+      <div class="section-head"><h2>You might also like</h2></div>
+      <div class="grid"><% related.forEach(p => { %><%- include('partials/card', { p }) %><% }) %></div>
+    </section>
+  <% } %>
+</div>
+
+<div class="sticky-buy" data-sticky-buy>
+  <span class="p" data-sticky-price><%= money(product.minPrice) %></span>
+  <button class="btn btn-primary" type="button" data-sticky-add>Add to basket</button>
+</div>
+
+<script type="application/json" id="product-data"><%- JSON.stringify(jsonData).replace(/</g, '\\u003c') %></script>
+<script type="application/ld+json"><%- JSON.stringify(ld).replace(/</g, '\\u003c') %></script>

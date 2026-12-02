@@ -1,0 +1,67 @@
+<div class="wrap page">
+  <h1>Your basket</h1>
+  <% basket.problems.forEach(p => { %><div class="alert alert-info"><%= p %></div><% }) %>
+
+  <% if (!basket.lines.length) { %>
+    <div class="empty">
+      <h3>Your basket is empty</h3>
+      <p class="muted">Find fitted sheets, duvet covers and more in every UK size.</p>
+      <a class="btn btn-primary" href="/shop">Start shopping</a>
+    </div>
+  <% } else { %>
+    <div class="cart-layout">
+      <ul class="cart-lines">
+        <% basket.lines.forEach(l => { const v = l.variant; const colour = [v.option1, v.option2, v.option3].find(x => x && swatch(x) !== '#b5b5b5'); %>
+          <li class="cart-line">
+            <a href="/p/<%= v.product_slug %>"><img src="<%= v.image || `/ph/${v.placeholder_kind}/${encodeURIComponent(colour || 'White')}.svg` %>" alt="" width="96" height="96" loading="lazy"></a>
+            <div>
+              <h3><a href="/p/<%= v.product_slug %>"><%= v.product_name %></a></h3>
+              <% if (l.label) { %><div class="opts"><%= l.label %></div><% } %>
+              <div class="unit"><%= money(v.price_pence) %> each</div>
+              <div class="controls">
+                <form method="post" action="/cart/update" data-cart-qty>
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <input type="hidden" name="variant_id" value="<%= v.id %>">
+                  <div class="qty qty-sm">
+                    <button type="button" data-qty="-1" aria-label="Decrease quantity">−</button>
+                    <input type="number" name="qty" value="<%= l.qty %>" min="1" max="<%= Math.min(50, v.stock) %>" aria-label="Quantity for <%= v.product_name %>">
+                    <button type="button" data-qty="1" aria-label="Increase quantity">+</button>
+                  </div>
+                  <noscript><button class="btn-link" type="submit">Update</button></noscript>
+                </form>
+                <form method="post" action="/cart/remove">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <input type="hidden" name="variant_id" value="<%= v.id %>">
+                  <button class="btn-link" type="submit" style="color:var(--muted)">Remove</button>
+                </form>
+              </div>
+            </div>
+            <div class="line-total"><%= money(l.lineTotal) %></div>
+          </li>
+        <% }) %>
+      </ul>
+
+      <aside class="summary">
+        <h2>Order summary</h2>
+        <% if (freeShippingRemaining != null) { %>
+          <div class="ship-progress">
+            <% if (freeShippingRemaining > 0) { %>
+              Spend <strong><%= money(freeShippingRemaining) %></strong> more for free standard delivery.
+            <% } else { %>
+              <strong>You've got free standard delivery.</strong>
+            <% } %>
+            <div class="bar"><i style="width:<%= Math.min(100, Math.round(basket.subtotal / threshold * 100)) %>%"></i></div>
+          </div>
+        <% } %>
+        <dl>
+          <dt>Subtotal (<%= basket.count %> item<%= basket.count === 1 ? '' : 's' %>)</dt><dd><%= money(basket.subtotal) %></dd>
+          <dt>Delivery</dt><dd><%= shipping.pence === 0 ? 'Free' : `from ${money(shipping.pence)}` %></dd>
+          <dt class="total">Total</dt><dd class="total"><%= money(basket.subtotal + shipping.pence) %></dd>
+        </dl>
+        <a class="btn btn-primary btn-block btn-lg" href="/checkout">Checkout securely</a>
+        <div class="pay-logos"><span>VISA</span><span>Mastercard</span><span>Apple Pay</span><span>Google Pay</span><span>PayPal</span></div>
+        <p class="small muted" style="text-align:center;margin:14px 0 0"><a href="/shop">Continue shopping</a></p>
+      </aside>
+    </div>
+  <% } %>
+</div>

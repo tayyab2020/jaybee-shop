@@ -1,0 +1,54 @@
+<div class="topbar"><h1>Inventory</h1>
+  <div class="actions"><a class="btn btn-outline" href="/admin/inventory/history">Stock history</a><a class="btn btn-outline" href="/admin/inventory.csv">Export CSV</a></div>
+</div>
+<div class="stats" style="grid-template-columns:repeat(3,1fr)">
+  <div class="stat"><div class="label">Units in stock</div><div class="value"><%= totals.units.toLocaleString('en-GB') %></div></div>
+  <div class="stat"><div class="label">Stock value at cost (ex VAT)</div><div class="value"><%= money(Number(totals.cost_value)) %></div></div>
+  <div class="stat"><div class="label">Stock value at selling price</div><div class="value"><%= money(Number(totals.retail_value)) %></div></div>
+</div>
+<nav class="tabs">
+  <a href="/admin/inventory" class="<%= !filter ? 'active' : '' %>">All variants</a>
+  <a href="/admin/inventory?filter=low" class="<%= filter === 'low' ? 'active' : '' %>">Low stock<span class="n"><%= counts.low_stock %></span></a>
+  <a href="/admin/inventory?filter=out" class="<%= filter === 'out' ? 'active' : '' %>">Out of stock</a>
+</nav>
+<form class="filters" method="get">
+  <% if (filter) { %><input type="hidden" name="filter" value="<%= filter %>"><% } %>
+  <input type="search" name="q" value="<%= q %>" placeholder="Search product, SKU, size or colour">
+  <select name="category" data-auto-submit>
+    <option value="">All categories</option>
+    <% categories.forEach(c => { %><option value="<%= c.id %>" <%= cat === c.id ? 'selected' : '' %>><%= c.parent_id ? '— ' : '' %><%= c.name %></option><% }) %>
+  </select>
+  <button class="btn btn-outline" type="submit">Filter</button>
+</form>
+
+<form method="post" action="/admin/inventory" data-track-changes>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="card flush">
+    <% if (!list.length) { %><div class="empty">No variants found.</div><% } else { %>
+    <div class="table-wrap"><table class="t">
+      <thead><tr><th>Product</th><th>Variant</th><th>SKU</th><th class="num">Cost</th><th>Price £</th><th>Was £</th><th>Stock</th><th></th></tr></thead>
+      <tbody>
+        <% let lastProduct = null; list.forEach(v => { %>
+          <tr>
+            <td><% if (lastProduct !== v.product_id) { %><a href="/admin/products/<%= v.product_id %>"><strong><%= v.product_name %></strong></a><% if (!v.product_active) { %> <span class="pill">Hidden</span><% } %><% } lastProduct = v.product_id; %></td>
+            <td><%= variantLabel(v.option_names, v) || '—' %><% if (!v.is_active) { %> <span class="pill">Off</span><% } %></td>
+            <td class="small"><%= v.sku %></td>
+            <td class="num small muted"><%= v.cost_pence != null ? money(v.cost_pence) : '—' %></td>
+            <td><input type="hidden" name="id" value="<%= v.id %>"><input type="text" name="price" value="<%= (v.price_pence / 100).toFixed(2) %>" style="width:80px" inputmode="decimal"></td>
+            <td><input type="text" name="compare" value="<%= v.compare_at_pence != null ? (v.compare_at_pence / 100).toFixed(2) : '' %>" style="width:80px" inputmode="decimal"></td>
+            <td><input type="number" name="stock" value="<%= v.stock %>" style="width:80px"></td>
+            <td><% if (v.stock <= 0) { %><span class="pill bad">Out</span><% } else if (v.stock <= v.low_stock_threshold) { %><span class="pill warn">Low</span><% } %> <a class="small" href="/admin/inventory/history?variant=<%= v.id %>">History</a></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table></div>
+    <% } %>
+  </div>
+  <% if (list.length) { %>
+  <div class="sticky-save">
+    <input name="reason" placeholder="Reason (optional), e.g. Delivery from supplier" style="height:38px;border:1px solid #cfd4de;border-radius:8px;padding:0 10px;min-width:300px">
+    <span class="muted small" data-change-count style="align-self:center"></span>
+    <button class="btn btn-primary" type="submit">Save changes</button>
+  </div>
+  <% } %>
+</form>

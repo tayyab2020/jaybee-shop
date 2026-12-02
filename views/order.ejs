@@ -1,0 +1,50 @@
+<div class="wrap page page-narrow">
+  <div class="order-hero">
+    <% if (order.payment_status === 'paid' && justPlaced) { %>
+      <div class="tick"><%- include('partials/icon', { name: 'check' }) %></div>
+      <h1>Thank you, <%= order.first_name %>!</h1>
+      <p class="muted">Your order <strong><%= order.order_number %></strong> is confirmed.<% if (mailEnabled) { %> We've emailed a confirmation to <strong><%= order.email %></strong>.<% } %> Keep your order number handy if you need to contact us.</p>
+    <% } else if (order.payment_status !== 'paid' && order.status === 'pending') { %>
+      <h1>Order <%= order.order_number %></h1>
+      <p class="muted">We're waiting for confirmation of your payment. This page will update once it arrives. If you weren't charged, you can <a href="/checkout">try again</a>.</p>
+    <% } else { %>
+      <h1>Order <%= order.order_number %></h1>
+      <p class="muted">Placed on <%= formatDate(order.created_at) %></p>
+    <% } %>
+    <span class="status-pill <%= order.status %>"><%= statusLabel %></span>
+  </div>
+
+  <div class="box">
+    <h3>Items</h3>
+    <ul class="mini-lines" style="margin:0">
+      <% order.items.forEach(i => { %>
+        <li style="grid-template-columns:1fr auto"><span><%= i.product_name %><small><%= i.variant_label %> × <%= i.quantity %></small></span><strong><%= money(i.line_total_pence) %></strong></li>
+      <% }) %>
+    </ul>
+    <dl class="summary" style="background:none;padding:16px 0 0;position:static">
+      <div style="display:grid;grid-template-columns:1fr auto;gap:8px">
+        <dt>Subtotal</dt><dd style="margin:0;text-align:right"><%= money(order.subtotal_pence) %></dd>
+        <dt><%= order.shipping_label || 'Delivery' %></dt><dd style="margin:0;text-align:right"><%= order.shipping_pence ? money(order.shipping_pence) : 'Free' %></dd>
+        <dt class="total">Total paid</dt><dd class="total" style="margin:0;text-align:right"><%= money(order.total_pence) %></dd>
+      </div>
+    </dl>
+  </div>
+
+  <div class="order-grid">
+    <div class="box">
+      <h3>Delivering to</h3>
+      <p style="margin:0"><%= order.first_name %> <%= order.last_name %><br><%= order.address1 %><br><% if (order.address2) { %><%= order.address2 %><br><% } %><%= order.city %><br><% if (order.county) { %><%= order.county %><br><% } %><%= order.postcode %></p>
+    </div>
+    <div class="box">
+      <h3>Delivery</h3>
+      <% if (order.tracking_number) { %>
+        <p style="margin:0"><%= order.carrier || 'Tracking number' %>: <strong><%= order.tracking_number %></strong></p>
+      <% } else if (order.status === 'processing') { %>
+        <p style="margin:0">We're packing your order. You'll get an email with tracking once it's dispatched.</p>
+      <% } else { %>
+        <p style="margin:0"><%= order.shipping_label %></p>
+      <% } %>
+    </div>
+  </div>
+  <p class="muted small" style="text-align:center;margin-top:28px">Questions about this order? <a href="/contact">Contact us</a> and quote <strong><%= order.order_number %></strong>.</p>
+</div>

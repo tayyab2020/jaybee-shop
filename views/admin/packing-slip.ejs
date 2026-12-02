@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <title><%= title %></title>
+  <style>
+    body { font-family: Arial, sans-serif; color: #111; max-width: 760px; margin: 30px auto; padding: 0 20px; font-size: 14px; }
+    header { display: flex; justify-content: space-between; align-items: start; border-bottom: 2px solid #111; padding-bottom: 14px; margin-bottom: 20px; }
+    header img { height: 50px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid #ccc; }
+    th { background: #f2f2f2; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .box { border: 1px solid #ccc; padding: 12px; }
+    .check { width: 18px; height: 18px; border: 1.5px solid #333; display: inline-block; }
+    @media print { button { display: none; } body { margin: 0; } }
+  </style>
+</head>
+<body>
+  <button type="button" data-print style="float:right;margin-bottom:10px">Print</button>
+  <header>
+    <img src="<%= brand.logo %>" alt="<%= settings.store_name %>">
+    <div style="text-align:right"><strong style="font-size:18px">Packing slip</strong><br>Order <%= order.order_number %><br><%= formatDate(order.created_at, false) %></div>
+  </header>
+  <div class="grid">
+    <div class="box"><strong>Deliver to</strong><br><%= order.first_name %> <%= order.last_name %><br><%= order.address1 %><br><% if (order.address2) { %><%= order.address2 %><br><% } %><%= order.city %><br><% if (order.county) { %><%= order.county %><br><% } %><strong><%= order.postcode %></strong><% if (order.phone) { %><br>Tel: <%= order.phone %><% } %></div>
+    <div class="box"><strong>Delivery</strong><br><%= order.shipping_label %><% if (order.customer_note) { %><br><br><strong>Instructions</strong><br><%= order.customer_note %><% } %></div>
+  </div>
+  <table>
+    <thead><tr><th style="width:30px"></th><th>Item</th><th>Variant</th><th>SKU</th><th>Qty</th></tr></thead>
+    <tbody>
+      <% order.items.forEach(i => { %><tr><td><span class="check"></span></td><td><%= i.product_name %></td><td><%= i.variant_label %></td><td><%= i.sku %></td><td><strong><%= i.quantity %></strong></td></tr><% }) %>
+    </tbody>
+  </table>
+  <p style="margin-top:30px">Thank you for shopping with <%= settings.store_name %>. Questions about your order? Visit <%= siteUrl.replace(/^https?:\/\//, '') %>/contact</p>
+  <script src="/static/js/admin.js?v=1" defer></script>
+</body>
+</html>

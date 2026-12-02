@@ -1,0 +1,99 @@
+<%
+  const field = (name, label, opts = {}) => {
+    const err = errors[name];
+    return `<div class="field ${opts.full ? 'full' : ''} ${err ? 'has-error' : ''}">
+      <label for="f-${name}">${label}${opts.optional ? ' <span class="opt-label">(optional)</span>' : ''}</label>
+      <input id="f-${name}" name="${name}" type="${opts.type || 'text'}" value="${String(form[name] || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}"
+        ${opts.autocomplete ? `autocomplete="${opts.autocomplete}"` : ''} ${opts.optional ? '' : 'required'} ${err ? `aria-invalid="true" aria-describedby="e-${name}"` : ''}>
+      ${err ? `<div class="error" id="e-${name}">${err}</div>` : ''}
+      ${opts.hint ? `<div class="hint">${opts.hint}</div>` : ''}
+    </div>`;
+  };
+%>
+<div class="wrap page">
+  <h1>Checkout</h1>
+  <% if (cancelled) { %><div class="alert alert-info">Your payment was cancelled and you haven't been charged. You can try again below.</div><% } %>
+  <% if (Object.keys(errors).length) { %><div class="alert alert-error" role="alert">Please check the highlighted details below.</div><% } %>
+
+  <form method="post" action="/checkout" class="checkout-layout" novalidate>
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div>
+      <section class="checkout-section">
+        <h2><span class="step">1</span> Contact</h2>
+        <div class="form-grid">
+          <%- field('email', 'Email address', { type: 'email', autocomplete: 'email', full: true, hint: 'We’ll send your order confirmation here.' }) %>
+          <%- field('phone', 'Phone number', { type: 'tel', autocomplete: 'tel', optional: true, full: true, hint: 'Only used if the courier needs to reach you.' }) %>
+        </div>
+      </section>
+
+      <section class="checkout-section">
+        <h2><span class="step">2</span> Delivery address</h2>
+        <div class="form-grid">
+          <%- field('first_name', 'First name', { autocomplete: 'given-name' }) %>
+          <%- field('last_name', 'Last name', { autocomplete: 'family-name' }) %>
+          <%- field('address1', 'Address line 1', { autocomplete: 'address-line1', full: true }) %>
+          <%- field('address2', 'Address line 2', { autocomplete: 'address-line2', optional: true, full: true }) %>
+          <%- field('city', 'Town or city', { autocomplete: 'address-level2' }) %>
+          <%- field('county', 'County', { autocomplete: 'address-level1', optional: true }) %>
+          <%- field('postcode', 'Postcode', { autocomplete: 'postal-code' }) %>
+          <div class="field"><label>Country</label><input value="United Kingdom" disabled></div>
+        </div>
+      </section>
+
+      <section class="checkout-section">
+        <h2><span class="step">3</span> Delivery method</h2>
+        <% options.forEach(o => { %>
+          <label class="radio-card">
+            <input type="radio" name="shipping" value="<%= o.id %>" <%= chosen.id === o.id ? 'checked' : '' %>>
+            <span class="rc-main"><strong><%= o.label %></strong></span>
+            <span class="rc-price"><%= o.pence === 0 ? 'Free' : money(o.pence) %></span>
+          </label>
+        <% }) %>
+        <div class="field" style="margin-top:14px">
+          <label for="f-note">Delivery instructions <span class="opt-label">(optional)</span></label>
+          <textarea id="f-note" name="note" maxlength="1000" placeholder="e.g. Leave with neighbour at no. 12"><%= form.note || '' %></textarea>
+        </div>
+      </section>
+
+      <section class="checkout-section">
+        <h2><span class="step">4</span> Payment</h2>
+        <% if (!methods.length) { %>
+          <div class="alert alert-error">Online payment isn't set up yet, so we can't take orders right now. Please <a href="/contact">contact us</a> to order.</div>
+        <% } else { %>
+          <% if (errors.payment) { %><div class="field has-error"><div class="error"><%= errors.payment %></div></div><% } %>
+          <% methods.forEach(m => { %>
+            <label class="radio-card">
+              <input type="radio" name="payment" value="<%= m.id %>" <%= form.payment === m.id ? 'checked' : '' %>>
+              <span class="rc-main"><strong><%= m.label %></strong><span><%= m.note %></span></span>
+            </label>
+          <% }) %>
+          <p class="small muted">You'll be taken to a secure payment page to pay, then brought back here to see your order confirmation.</p>
+        <% } %>
+      </section>
+    </div>
+
+    <aside class="summary">
+      <h2>Your order</h2>
+      <ul class="mini-lines">
+        <% basket.lines.forEach(l => { const v = l.variant; const colour = [v.option1, v.option2, v.option3].find(x => x && swatch(x) !== '#b5b5b5'); %>
+          <li>
+            <span class="thumb"><img src="<%= v.image || `/ph/${v.placeholder_kind}/${encodeURIComponent(colour || 'White')}.svg` %>" alt="" width="56" height="56"><span class="q"><%= l.qty %></span></span>
+            <span><%= v.product_name %><small><%= l.label %></small></span>
+            <strong><%= money(l.lineTotal) %></strong>
+          </li>
+        <% }) %>
+      </ul>
+      <dl>
+        <dt>Subtotal</dt><dd><%= money(basket.subtotal) %></dd>
+        <dt>Delivery</dt><dd data-ship-cost><%= chosen.pence === 0 ? 'Free' : money(chosen.pence) %></dd>
+        <dt class="total">Total</dt><dd class="total" data-total><%= money(basket.subtotal + chosen.pence) %></dd>
+      </dl>
+      <button class="btn btn-primary btn-block btn-lg" type="submit" <%= methods.length ? '' : 'disabled' %>>Continue to payment</button>
+      <div class="secure-note"><%- include('partials/icon', { name: 'lock', cls: 'icon-sm' }) %> Secure, encrypted checkout</div>
+      <p class="small muted" style="margin:14px 0 0">By placing your order you agree to our <a href="/terms">terms</a>. Prices include VAT.</p>
+      <script type="application/json" id="ship-data"><%- JSON.stringify({ subtotal: basket.subtotal, options: options.map(o => ({ id: o.id, pence: o.pence })) }) %></script>
+    </aside>
+  </form>
+</div>
+<%- contentFor('scripts') %>
+<script src="/static/js/checkout.js?v=1" defer></script>

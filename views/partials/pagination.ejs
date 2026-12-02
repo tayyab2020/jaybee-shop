@@ -1,0 +1,11 @@
+<% if (pages > 1) {
+  const link = (n) => { const u = new URLSearchParams(query); u.set('page', n); return '?' + u.toString(); };
+%>
+<nav class="pagination" aria-label="Pages">
+  <% if (page > 1) { %><a href="<%= link(page - 1) %>" rel="prev">Previous</a><% } %>
+  <% for (let n = 1; n <= pages; n++) { %>
+    <% if (n === page) { %><span class="current" aria-current="page"><%= n %></span><% } else { %><a href="<%= link(n) %>"><%= n %></a><% } %>
+  <% } %>
+  <% if (page < pages) { %><a href="<%= link(page + 1) %>" rel="next">Next</a><% } %>
+</nav>
+<% } %>

@@ -1,0 +1,11 @@
+<div class="wrap page" style="max-width:520px">
+  <h1>Track your order</h1>
+  <p class="muted">Enter your order number (it starts with JB) and the email address you used at checkout.</p>
+  <% if (error) { %><div class="alert alert-error" role="alert"><%= error %></div><% } %>
+  <form method="post" action="/track" class="form-grid" style="grid-template-columns:1fr">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="field"><label for="t-num">Order number</label><input id="t-num" name="order_number" required placeholder="JB123456" value="<%= form.order_number || '' %>" autocapitalize="characters"></div>
+    <div class="field"><label for="t-email">Email address</label><input id="t-email" name="email" type="email" required autocomplete="email" value="<%= form.email || '' %>"></div>
+    <div><button class="btn btn-primary btn-lg" type="submit">Find my order</button></div>
+  </form>
+</div>

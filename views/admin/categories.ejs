@@ -1,0 +1,51 @@
+<div class="topbar"><h1>Categories</h1></div>
+<div class="grid3">
+  <div class="card flush">
+    <table class="t">
+      <thead><tr><th>Name</th><th>URL</th><th class="num">Products</th><th class="num">Order</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        <% list.forEach(c => { %>
+          <tr>
+            <td><%= c.parent_id ? '— ' : '' %><strong><%= c.name %></strong></td>
+            <td class="small"><a href="/c/<%= c.slug %>" target="_blank" rel="noopener">/c/<%= c.slug %></a></td>
+            <td class="num"><%= c.product_count %></td>
+            <td class="num"><%= c.sort_order %></td>
+            <td><span class="pill <%= c.is_active ? 'ok' : '' %>"><%= c.is_active ? 'Live' : 'Hidden' %></span></td>
+            <td><a class="btn btn-outline btn-sm" href="/admin/categories?edit=<%= c.id %>">Edit</a></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <div class="card">
+    <% const e = editing || { name: '', slug: '', description: '', parent_id: null, sort_order: 0, is_active: true }; %>
+    <h2><%= editing ? `Edit “${editing.name}”` : 'New category' %></h2>
+    <form method="post" action="/admin/categories" enctype="multipart/form-data">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <% if (editing) { %><input type="hidden" name="id" value="<%= editing.id %>"><% } %>
+      <div class="f"><label for="c-name">Name</label><input id="c-name" name="name" value="<%= e.name %>" required></div>
+      <div class="f"><label for="c-slug">URL slug</label><input id="c-slug" name="slug" value="<%= e.slug %>" placeholder="auto from name"></div>
+      <div class="f"><label for="c-parent">Parent category</label>
+        <select id="c-parent" name="parent_id"><option value="">— Top level —</option>
+          <% list.filter(c => !c.parent_id && (!editing || c.id !== editing.id)).forEach(c => { %><option value="<%= c.id %>" <%= e.parent_id === c.id ? 'selected' : '' %>><%= c.name %></option><% }) %>
+        </select></div>
+      <div class="f"><label for="c-desc">Description</label><textarea id="c-desc" name="description" rows="3"><%= e.description %></textarea></div>
+      <div class="row">
+        <div class="f"><label for="c-sort">Menu order</label><input id="c-sort" name="sort_order" type="number" value="<%= e.sort_order %>"></div>
+        <div class="f"><label for="c-img">Tile image</label><input id="c-img" name="image" type="file" accept="image/*"></div>
+      </div>
+      <% if (editing && editing.image_url) { %><img src="<%= editing.image_url %>" alt="" style="width:90px;border-radius:8px;margin-bottom:10px"><% } %>
+      <input type="hidden" name="is_active" value="0"><label class="check"><input type="checkbox" name="is_active" value="1" <%= e.is_active ? 'checked' : '' %>> Show in shop</label>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button class="btn btn-primary" type="submit">Save</button>
+        <% if (editing) { %><a class="btn btn-outline" href="/admin/categories">Cancel</a><% } %>
+      </div>
+    </form>
+    <% if (editing) { %>
+      <form method="post" action="/admin/categories/<%= editing.id %>/delete" style="margin-top:16px" data-confirm="Delete this category?">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button class="btn btn-danger btn-sm" type="submit">Delete category</button>
+      </form>
+    <% } %>
+  </div>
+</div>

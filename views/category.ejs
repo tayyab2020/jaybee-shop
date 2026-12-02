@@ -1,0 +1,21 @@
+<div class="wrap">
+  <nav class="crumbs" aria-label="Breadcrumb">
+    <ol>
+      <li><a href="/">Home</a></li>
+      <% if (parent) { %><li><a href="/c/<%= parent.slug %>"><%= parent.name %></a></li><% } %>
+      <li aria-current="page"><%= category.name %></li>
+    </ol>
+  </nav>
+  <header class="cat-head">
+    <h1><%= category.name %></h1>
+    <% if (category.description) { %><p><%= category.description %></p><% } %>
+    <% const siblings = category.children && category.children.length ? category.children : (parent ? parent.children : []); %>
+    <% if (siblings.length) { %>
+      <div class="chips">
+        <% if (parent) { %><a class="chip" href="/c/<%= parent.slug %>">All <%= parent.name.toLowerCase() %></a><% } %>
+        <% siblings.forEach(c => { %><a class="chip <%= c.slug === category.slug ? 'active' : '' %>" href="/c/<%= c.slug %>"><%= c.name %></a><% }) %>
+      </div>
+    <% } %>
+  </header>
+  <%- include('partials/listing') %>
+</div>

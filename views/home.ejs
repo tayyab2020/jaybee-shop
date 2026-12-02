@@ -1,0 +1,113 @@
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <span class="eyebrow">Toppers · Duvets · Duvet covers · Towels</span>
+      <h1><%= settings.hero_title %></h1>
+      <p><%= settings.hero_text %></p>
+      <div class="actions">
+        <a class="btn btn-primary btn-lg" href="/c/mattress-toppers">Shop mattress toppers</a>
+        <a class="btn btn-outline btn-lg" href="/shop">Browse everything</a>
+      </div>
+      <div class="hero-sizes">
+        <span>Shop by bed size:</span>
+        <a href="/shop?size=Single">Single</a>
+        <a href="/shop?size=Small+Double">Small Double</a>
+        <a href="/shop?size=Double">Double</a>
+        <a href="/shop?size=King">King</a>
+        <a href="/shop?size=Super+King">Super King</a>
+      </div>
+    </div>
+    <div class="hero-media">
+      <img src="<%= settings.hero_image || heroImage || '/ph/bed/Sky.svg' %>" alt="A made bed with fresh bedding" width="1000" height="800" fetchpriority="high">
+    </div>
+  </div>
+</section>
+
+<section class="usps" aria-label="Why shop with us">
+  <div class="wrap">
+    <ul>
+      <li><%- include('partials/icon', { name: 'truck' }) %><div><strong><%= settings.free_shipping_threshold_pence > 0 ? `Free delivery over ${moneyShort(settings.free_shipping_threshold_pence)}` : 'Fast UK delivery' %></strong>Tracked UK delivery</div></li>
+      <li><%- include('partials/icon', { name: 'ruler' }) %><div><strong>Every UK bed size</strong>Single to Super King</div></li>
+      <li><%- include('partials/icon', { name: 'return' }) %><div><strong>Easy returns</strong><a href="/returns">How returns work</a></div></li>
+      <li><%- include('partials/icon', { name: 'lock' }) %><div><strong>Secure checkout</strong>Card, Apple Pay &amp; PayPal</div></li>
+    </ul>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <div class="section-head"><h2>Shop by category</h2><a href="/shop">View all products</a></div>
+    <div class="cat-tiles">
+      <% tiles.forEach(t => { %>
+        <a class="cat-tile" href="/c/<%= t.slug %>">
+          <div class="media"><img src="<%= t.image %>" alt="" loading="lazy" width="600" height="600"></div>
+          <strong><%= t.name %></strong>
+          <span><%= t.children.length ? t.children.map(c => c.name).join(' · ') : `${t.product_count} product${t.product_count === 1 ? '' : 's'}` %></span>
+        </a>
+      <% }) %>
+    </div>
+  </div>
+</section>
+
+<% if (featured.length) { %>
+<section class="section section-warm">
+  <div class="wrap">
+    <div class="section-head"><h2>Customer favourites</h2><a href="/shop">Shop all</a></div>
+    <div class="grid">
+      <% featured.forEach(p => { %><%- include('partials/card', { p }) %><% }) %>
+    </div>
+  </div>
+</section>
+<% } %>
+
+<section class="section">
+  <div class="wrap">
+    <div class="feature-split">
+      <div class="text">
+        <h2>Give a tired mattress a new lease of life</h2>
+        <p>A thick quilted topper adds a soft, supportive layer for a fraction of the cost of a new mattress. Choose 5cm for a gentle lift or 10cm for real cloud-like comfort, with elastic corner straps that keep it in place.</p>
+        <div><a class="btn btn-primary" href="/c/mattress-toppers">Shop mattress toppers</a></div>
+      </div>
+      <div class="media"><img src="<%= spotlightImage || '/ph/topper/White.svg' %>" alt="" loading="lazy" width="800" height="800"></div>
+    </div>
+  </div>
+</section>
+
+<section class="section section-warm">
+  <div class="wrap size-teaser">
+    <div>
+      <h2>Not sure of your size?</h2>
+      <p class="muted">UK beds come in five standard sizes. Measure your mattress width and length, then match it here. For fitted sheets, protectors and toppers, measure the depth too.</p>
+      <a class="btn btn-dark" href="/size-guide">Full size guide</a>
+    </div>
+    <table class="table">
+      <thead><tr><th>Bed size</th><th>Mattress</th><th>Duvet</th></tr></thead>
+      <tbody>
+        <tr><td>Single</td><td>90 × 190 cm</td><td>135 × 200 cm</td></tr>
+        <tr><td>Small Double (4ft)</td><td>120 × 190 cm</td><td>Double</td></tr>
+        <tr><td>Double</td><td>135 × 190 cm</td><td>200 × 200 cm</td></tr>
+        <tr><td>King</td><td>150 × 200 cm</td><td>230 × 220 cm</td></tr>
+        <tr><td>Super King</td><td>180 × 200 cm</td><td>260 × 220 cm</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<% if (newest.length) { %>
+<section class="section">
+  <div class="wrap">
+    <div class="section-head"><h2>Just added</h2><a href="/shop?sort=newest">See what's new</a></div>
+    <div class="grid">
+      <% newest.forEach(p => { %><%- include('partials/card', { p }) %><% }) %>
+    </div>
+  </div>
+</section>
+<% } %>
+
+<section class="section section-warm">
+  <div class="wrap info-band">
+    <div class="box"><%- include('partials/icon', { name: 'box' }) %><h3>Packed and sent from the UK</h3><p class="muted" style="margin:0">Orders are packed by hand and sent with a tracked UK courier. <a href="/delivery">Delivery details</a></p></div>
+    <div class="box"><%- include('partials/icon', { name: 'moon' }) %><h3>Made for everyday use</h3><p class="muted" style="margin:0">Easy-care fabrics that wash at 40°C, dry quickly and keep their colour.</p></div>
+    <div class="box"><%- include('partials/icon', { name: 'mail' }) %><h3>Real people, quick answers</h3><p class="muted" style="margin:0">Questions about sizes or an order? <a href="/contact">Get in touch</a> and we'll help.</p></div>
+  </div>
+</section>

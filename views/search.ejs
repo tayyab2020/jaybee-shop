@@ -1,0 +1,23 @@
+<div class="wrap">
+  <header class="cat-head" style="padding-top:28px">
+    <% if (q) { %>
+      <h1>Results for “<%= q %>”</h1>
+    <% } else { %>
+      <h1>Search</h1>
+      <p>Type what you're looking for in the search bar above, e.g. “king fitted sheet” or “15 tog”.</p>
+    <% } %>
+  </header>
+  <% if (q) { %>
+    <% if (total === 0 && !selected.sizes.length && !selected.colours.length) { %>
+      <div class="empty" style="margin-bottom:64px">
+        <h3>We couldn't find anything for “<%= q %>”</h3>
+        <p class="muted">Check the spelling, or try a broader word like “sheet”, “duvet” or “protector”.</p>
+        <div class="chips" style="justify-content:center">
+          <% nav.forEach(c => { %><a class="chip" href="/c/<%= c.slug %>"><%= c.name %></a><% }) %>
+        </div>
+      </div>
+    <% } else { %>
+      <%- include('partials/listing') %>
+    <% } %>
+  <% } %>
+</div>

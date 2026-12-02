@@ -1,0 +1,82 @@
+<% const pounds = (p) => (p / 100).toFixed(2); %>
+<div class="topbar"><h1>Settings</h1></div>
+<form method="post" action="/admin/settings" enctype="multipart/form-data">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="grid2">
+    <div>
+      <div class="card">
+        <h2>Store</h2>
+        <div class="f"><label for="s-name">Store name</label><input id="s-name" name="store_name" value="<%= s.store_name %>"></div>
+        <div class="row">
+          <div class="f"><label for="s-email">Contact email</label><input id="s-email" name="contact_email" type="email" value="<%= s.contact_email %>"></div>
+          <div class="f"><label for="s-phone">Contact phone</label><input id="s-phone" name="contact_phone" value="<%= s.contact_phone %>"></div>
+        </div>
+        <div class="f"><label for="s-addr">Address (shown on contact page)</label><textarea id="s-addr" name="contact_address" rows="3"><%= s.contact_address %></textarea></div>
+        <div class="f"><label for="s-ann">Announcement bar</label><input id="s-ann" name="announcement" value="<%= s.announcement %>"><div class="hint">Leave empty to hide.</div></div>
+      </div>
+      <div class="card" id="branding">
+        <h2>Logo, icon &amp; colours</h2>
+        <div class="f">
+          <label for="s-theme">Colour theme</label>
+          <select id="s-theme" name="theme">
+            <option value="classic" <%= s.theme !== 'global' ? 'selected' : '' %>>Jaybee Shop (navy and orange)</option>
+            <option value="global" <%= s.theme === 'global' ? 'selected' : '' %>>JayBee Global (charcoal, teal and gold)</option>
+          </select>
+          <div class="hint">Sets the colours of buttons, links, the header bar and footer across the shop and admin.</div>
+        </div>
+        <div class="f">
+          <label for="s-logo">Logo</label>
+          <div class="brand-preview"><img src="<%= brand.logo %>" alt="Current logo"></div>
+          <input id="s-logo" name="logo_file" type="file" accept="image/png,image/jpeg,image/webp">
+          <div class="hint">Shown in the shop header, footer, admin login and packing slips. A wide PNG with a transparent or white background works best; plain borders are trimmed automatically.</div>
+          <% if (s.logo_url) { %><label class="check" style="margin-top:8px"><input type="checkbox" name="remove_logo" value="1"> Remove and use the default logo</label><% } %>
+        </div>
+        <div class="f">
+          <label for="s-icon">Site icon</label>
+          <div class="brand-preview icon"><img src="<%= brand.icon %>" alt="Current icon"></div>
+          <input id="s-icon" name="icon_file" type="file" accept="image/png,image/jpeg,image/webp">
+          <div class="hint">The small square image in browser tabs, bookmarks and the admin menu. Use just the symbol from your logo, ideally square.</div>
+          <% if (s.icon_url) { %><label class="check" style="margin-top:8px"><input type="checkbox" name="remove_icon" value="1"> Remove and use the default icon</label><% } %>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Homepage</h2>
+        <div class="f"><label for="s-ht">Hero heading</label><input id="s-ht" name="hero_title" value="<%= s.hero_title %>"></div>
+        <div class="f"><label for="s-hx">Hero text</label><textarea id="s-hx" name="hero_text" rows="3"><%= s.hero_text %></textarea></div>
+        <div class="f"><label for="s-hi">Hero image</label><input id="s-hi" name="hero_image_file" type="file" accept="image/*"><div class="hint">A landscape photo around 2000 × 1600px works best.</div></div>
+        <% if (s.hero_image) { %><img src="<%= s.hero_image %>" alt="" style="max-width:220px;border-radius:8px;margin-bottom:8px"><label class="check"><input type="checkbox" name="remove_hero_image" value="1"> Remove and use the illustration</label><% } %>
+      </div>
+      <div class="card">
+        <h2>Social links</h2>
+        <div class="f"><label for="s-fb">Facebook URL</label><input id="s-fb" name="social_facebook" value="<%= s.social_facebook %>"></div>
+        <div class="f"><label for="s-ig">Instagram URL</label><input id="s-ig" name="social_instagram" value="<%= s.social_instagram %>"></div>
+        <div class="f"><label for="s-tt">TikTok URL</label><input id="s-tt" name="social_tiktok" value="<%= s.social_tiktok %>"></div>
+      </div>
+    </div>
+    <div>
+      <div class="card">
+        <h2>Delivery</h2>
+        <div class="row">
+          <div class="f"><label for="s-sl">Standard label</label><input id="s-sl" name="shipping_standard_label" value="<%= s.shipping_standard_label %>"></div>
+          <div class="f"><label for="s-sp">Standard price £</label><input id="s-sp" name="shipping_standard_pence" value="<%= pounds(s.shipping_standard_pence) %>"></div>
+        </div>
+        <div class="row">
+          <div class="f"><label for="s-el">Express label</label><input id="s-el" name="shipping_express_label" value="<%= s.shipping_express_label %>"></div>
+          <div class="f"><label for="s-ep">Express price £</label><input id="s-ep" name="shipping_express_pence" value="<%= pounds(s.shipping_express_pence) %>"></div>
+        </div>
+        <div class="f"><label for="s-free">Free standard delivery over £</label><input id="s-free" name="free_shipping_threshold_pence" value="<%= pounds(s.free_shipping_threshold_pence) %>"><div class="hint">Set to 0 to turn off free delivery.</div></div>
+      </div>
+      <div class="card">
+        <h2>Payments &amp; email</h2>
+        <ul class="setup-list">
+          <li>Stripe <span class="pill <%= setup.stripe ? 'ok' : 'bad' %>"><%= setup.stripe ? 'Connected' : 'Not set up' %></span></li>
+          <li>Stripe webhook <span class="pill <%= setup.webhook ? 'ok' : 'warn' %>"><%= setup.webhook ? 'Configured' : 'Not set' %></span></li>
+          <li>PayPal <span class="pill <%= setup.paypal ? 'ok' : 'bad' %>"><%= setup.paypal ? `Connected (${setup.paypalMode})` : 'Not set up' %></span></li>
+          <li>Order emails (SMTP) <span class="pill <%= setup.email ? 'ok' : 'warn' %>"><%= setup.email ? 'On' : 'Off' %></span></li>
+        </ul>
+        <p class="small muted" style="margin:14px 0 0">API keys are kept in the server's <code>.env</code> file, not in the database, so they can't leak through the admin panel. Stripe webhook URL: <code><%= setup.siteUrl %>/webhooks/stripe</code> (event: <code>checkout.session.completed</code>).</p>
+      </div>
+    </div>
+  </div>
+  <div class="sticky-save"><button class="btn btn-primary" type="submit">Save settings</button></div>
+</form>

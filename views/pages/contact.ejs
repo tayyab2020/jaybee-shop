@@ -1,0 +1,26 @@
+<div class="wrap page">
+  <div style="display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:48px" class="contact-grid">
+    <div>
+      <h1>Contact us</h1>
+      <p class="muted">Questions about sizes, fabrics or an order? Send us a message and we'll reply by email.</p>
+      <% if (locals.query && query.sent) { %><div class="alert alert-success" role="status">Thanks, your message has been sent. We'll be in touch soon.</div><% } %>
+      <form method="post" action="/contact" class="form-grid" novalidate>
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <div class="sr-only" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label></div>
+        <div class="field <%= errors.name ? 'has-error' : '' %>"><label for="c-name">Your name</label><input id="c-name" name="name" required autocomplete="name" value="<%= form.name || '' %>"><% if (errors.name) { %><div class="error"><%= errors.name %></div><% } %></div>
+        <div class="field <%= errors.email ? 'has-error' : '' %>"><label for="c-email">Email address</label><input id="c-email" name="email" type="email" required autocomplete="email" value="<%= form.email || '' %>"><% if (errors.email) { %><div class="error"><%= errors.email %></div><% } %></div>
+        <div class="field full"><label for="c-order">Order number <span class="opt-label">(if you have one)</span></label><input id="c-order" name="order_number" placeholder="JB123456" value="<%= form.order_number || '' %>"></div>
+        <div class="field full <%= errors.message ? 'has-error' : '' %>"><label for="c-msg">Message</label><textarea id="c-msg" name="message" required rows="6"><%= form.message || '' %></textarea><% if (errors.message) { %><div class="error"><%= errors.message %></div><% } %></div>
+        <div class="full"><button class="btn btn-primary btn-lg" type="submit">Send message</button></div>
+      </form>
+    </div>
+    <aside class="summary" style="align-self:start;top:140px">
+      <h2>Other ways to reach us</h2>
+      <% if (settings.contact_email) { %><p style="display:flex;gap:10px;align-items:center"><%- include('../partials/icon', { name: 'mail' }) %><a href="mailto:<%= settings.contact_email %>"><%= settings.contact_email %></a></p><% } %>
+      <% if (settings.contact_phone) { %><p style="display:flex;gap:10px;align-items:center"><%- include('../partials/icon', { name: 'phone' }) %><a href="tel:<%= settings.contact_phone.replace(/\s/g, '') %>"><%= settings.contact_phone %></a></p><% } %>
+      <% if (settings.contact_address) { %><p class="muted" style="white-space:pre-line"><%= settings.contact_address %></p><% } %>
+      <p class="small muted" style="margin:0">Looking for an order? <a href="/track">Track it here</a>.</p>
+    </aside>
+  </div>
+</div>
+<style>@media (max-width: 860px) { .contact-grid { grid-template-columns: 1fr !important; } }</style>

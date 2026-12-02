@@ -1,0 +1,16 @@
+<div class="topbar"><h1>Messages</h1></div>
+<% if (!list.length) { %><div class="card empty">No messages yet. Messages from the contact form will appear here.</div><% } %>
+<% list.forEach(m => { %>
+  <div class="card" style="<%= m.is_read ? 'opacity:.75' : 'border-left:4px solid var(--accent)' %>">
+    <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
+      <div><strong><%= m.name %></strong> · <a href="mailto:<%= m.email %>?subject=<%= encodeURIComponent('Re: your message to ' + settings.store_name) %>"><%= m.email %></a>
+        <% if (m.order_number) { %> · Order <%= m.order_number %><% } %>
+        <div class="small muted"><%= formatDate(m.created_at) %></div></div>
+      <div style="display:flex;gap:6px">
+        <form method="post" action="/admin/messages/<%= m.id %>/read"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-outline btn-sm" type="submit"><%= m.is_read ? 'Mark unread' : 'Mark read' %></button></form>
+        <form method="post" action="/admin/messages/<%= m.id %>/delete" data-confirm="Delete this message?"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-danger btn-sm" type="submit">Delete</button></form>
+      </div>
+    </div>
+    <p style="white-space:pre-line;margin:12px 0 0"><%= m.message %></p>
+  </div>
+<% }) %>
