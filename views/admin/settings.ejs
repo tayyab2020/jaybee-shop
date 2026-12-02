@@ -1,5 +1,9 @@
 <% const pounds = (p) => (p / 100).toFixed(2); %>
 <div class="topbar"><h1>Settings</h1></div>
+<nav class="tabs">
+  <a href="/admin/settings" class="active">Store</a>
+  <a href="/admin/settings/payments">Payments &amp; email</a>
+</nav>
 <form method="post" action="/admin/settings" enctype="multipart/form-data">
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
   <div class="grid2">
@@ -69,12 +73,13 @@
       <div class="card">
         <h2>Payments &amp; email</h2>
         <ul class="setup-list">
-          <li>Stripe <span class="pill <%= setup.stripe ? 'ok' : 'bad' %>"><%= setup.stripe ? 'Connected' : 'Not set up' %></span></li>
+          <li>Stripe <span class="pill <%= setup.stripe ? (setup.stripeLive ? 'ok' : 'warn') : 'bad' %>"><%= setup.stripe ? (setup.stripeLive ? 'Live' : 'Test mode') : 'Not set up' %></span></li>
           <li>Stripe webhook <span class="pill <%= setup.webhook ? 'ok' : 'warn' %>"><%= setup.webhook ? 'Configured' : 'Not set' %></span></li>
           <li>PayPal <span class="pill <%= setup.paypal ? 'ok' : 'bad' %>"><%= setup.paypal ? `Connected (${setup.paypalMode})` : 'Not set up' %></span></li>
           <li>Order emails (SMTP) <span class="pill <%= setup.email ? 'ok' : 'warn' %>"><%= setup.email ? 'On' : 'Off' %></span></li>
+          <% if (setup.testPayments) { %><li>Test payments <span class="pill warn">On</span></li><% } %>
         </ul>
-        <p class="small muted" style="margin:14px 0 0">API keys are kept in the server's <code>.env</code> file, not in the database, so they can't leak through the admin panel. Stripe webhook URL: <code><%= setup.siteUrl %>/webhooks/stripe</code> (event: <code>checkout.session.completed</code>).</p>
+        <p style="margin:14px 0 0"><a class="btn btn-outline btn-sm" href="/admin/settings/payments">Edit keys, webhook &amp; email settings</a></p>
       </div>
     </div>
   </div>

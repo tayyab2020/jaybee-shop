@@ -5,9 +5,11 @@ const util = require('../lib/util');
 const { swatch, isLight } = require('../lib/colours');
 const config = require('../config');
 const mailer = require('../lib/mailer');
+const integrations = require('../lib/integrations');
 
 module.exports = async function locals(req, res, next) {
   try {
+    await integrations.refresh();
     res.locals.settings = await getSettings();
     res.locals.nav = req.path.startsWith('/admin') ? [] : await catalog.categoryTree();
     res.locals.cartCount = req.session ? cart.count(req) : 0;

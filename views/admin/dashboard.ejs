@@ -3,8 +3,8 @@
 <% const missing = []; if (!setup.stripe) missing.push('Stripe keys'); if (!setup.paypal) missing.push('PayPal keys'); %>
 <% if (missing.length || setup.testPayments) { %>
   <div class="alert alert-warn">
-    <% if (missing.length) { %><strong>Setup needed:</strong> add your <%= missing.join(' and ') %> to the server's <code>.env</code> file so customers can pay. <a href="/admin/settings">See settings</a>.<% } %>
-    <% if (setup.testPayments) { %> <strong>Test payments are switched on</strong>; customers can place orders without paying. Set <code>ENABLE_TEST_PAYMENT=false</code> before going live.<% } %>
+    <% if (missing.length) { %><strong>Setup needed:</strong> add your <%= missing.join(' and ') %> details so customers can pay. <a href="/admin/settings/payments">Go to Payments &amp; email</a>.<% } %>
+    <% if (setup.testPayments) { %> <strong>Test payments are switched on</strong>; customers can place orders without paying. <a href="/admin/settings/payments">Turn them off</a> before going live.<% } %>
   </div>
 <% } %>
 <% if (!setup.images) { %><div class="alert alert-warn">All products are using generic placeholder images. Open a product to upload real photos. You can tag each photo with a colour so it shows when that colour is selected.</div><% } %>

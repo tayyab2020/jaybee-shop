@@ -146,6 +146,16 @@ tr.removed td { opacity: .4; text-decoration: line-through; }
 .brand-preview img { height: 48px; width: auto; display: block; }
 .brand-preview.icon img { height: 48px; width: 48px; object-fit: contain; }
 
+/* Settings: payments & email */
+.card h2 .pill { vertical-align: middle; margin-left: 6px; }
+.secret-now { font-size: .84rem; margin-bottom: 6px; }
+.secret-now code, .copy-row code { background: #f1f3f7; border: 1px solid var(--line); border-radius: 6px; padding: 2px 7px; font-size: .82rem; }
+.copy-row code { display: block; padding: 8px 10px; word-break: break-all; user-select: all; }
+.test-mail { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 6px; }
+.test-mail-row { display: flex; gap: 8px; margin-top: 4px; }
+.test-mail-row input { flex: 1; min-width: 0; }
+.test-mail-row .btn { height: auto; }
+
 /* Theme: JayBee Global */
 body.theme-global { --ink: #1c272b; --ink-2: #3b494d; --muted: #66767a; --brand: #0d6b6f; --brand-dark: #0d6b6f; --accent: #c49a3c; --side-bg: #1c272b; }
 .theme-global .btn-primary:hover { background: #0a5357; }

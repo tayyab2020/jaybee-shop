@@ -6,7 +6,6 @@ const orders = require('../lib/orders');
 const payments = require('../lib/payments');
 const { getSettings, shippingOptions } = require('../lib/settings');
 const { normalisePostcode } = require('../lib/util');
-const config = require('../config');
 
 const router = express.Router();
 const limiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: true, legacyHeaders: false });
@@ -15,7 +14,7 @@ function availableMethods() {
   const m = [];
   if (payments.stripeEnabled()) m.push({ id: 'stripe', label: 'Card, Apple Pay or Google Pay', note: 'Secure payment by Stripe' });
   if (payments.paypalEnabled()) m.push({ id: 'paypal', label: 'PayPal', note: 'Pay with your PayPal account or Pay Later' });
-  if (config.enableTestPayment) m.push({ id: 'test', label: 'Test payment (no charge)', note: 'For testing only. Turn off with ENABLE_TEST_PAYMENT=false.' });
+  if (payments.testPaymentEnabled()) m.push({ id: 'test', label: 'Test payment (no charge)', note: 'For testing only. Turn off in admin: Settings → Payments & email.' });
   return m;
 }
 
@@ -106,7 +105,7 @@ router.post('/', limiter, async (req, res, next) => {
       await db.query('UPDATE orders SET payment_ref = $2 WHERE id = $1', [order.id, pp.id]);
       return res.redirect(303, pp.approveUrl);
     }
-    if (form.payment === 'test' && config.enableTestPayment) {
+    if (form.payment === 'test' && payments.testPaymentEnabled()) {
       await orders.markPaid(order.id, { method: 'test', reference: `TEST-${order.order_number}`, amountPence: order.total_pence });
       return finish(req, res, order.id);
     }

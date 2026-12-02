@@ -1,0 +1,107 @@
+<%
+  const srcNote = (k) => sources[k] === 'admin' ? 'Saved here' : sources[k] === 'env' ? 'From the server’s .env file' : '';
+  const secret = (k, id, label, placeholder, hint) => { %>
+  <div class="f">
+    <label for="<%= id %>"><%= label %></label>
+    <% if (masked[k]) { %><div class="secret-now">Current: <code><%= masked[k] %></code> <span class="muted small">· <%= srcNote(k) %></span></div><% } %>
+    <input id="<%= id %>" name="<%= k %>" type="password" autocomplete="new-password" spellcheck="false" placeholder="<%= masked[k] ? 'Leave blank to keep the current value' : placeholder %>">
+    <% if (hint) { %><div class="hint"><%- hint %></div><% } %>
+    <% if (sources[k] === 'admin') { %><label class="check" style="margin-top:8px"><input type="checkbox" name="clear_<%= k %>" value="1"> Remove this value</label><% } %>
+  </div>
+<% }; %>
+<div class="topbar"><h1>Settings</h1></div>
+<nav class="tabs">
+  <a href="/admin/settings">Store</a>
+  <a href="/admin/settings/payments" class="active">Payments &amp; email</a>
+</nav>
+
+<% if (errors.length) { %>
+  <div class="alert alert-error" role="alert"><strong>Nothing was saved.</strong><ul style="margin:6px 0 0;padding-left:18px"><% for (const e of errors) { %><li><%= e %></li><% } %></ul></div>
+<% } %>
+<% if (setup.testPayments) { %>
+  <div class="alert alert-warn"><strong>Test payments are on.</strong> Customers see a “Test payment (no charge)” option at checkout and can order without paying. Turn it off below before you go live.</div>
+<% } %>
+
+<form method="post" action="/admin/settings/payments" autocomplete="off">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <div class="grid2">
+    <div>
+      <div class="card" id="stripe">
+        <h2>Stripe <span class="pill <%= setup.stripe ? (setup.stripeLive ? 'ok' : 'warn') : 'bad' %>"><%= setup.stripe ? (setup.stripeLive ? 'Live' : 'Test mode') : 'Not set up' %></span></h2>
+        <p class="small muted" style="margin-top:0">Card, Apple Pay and Google Pay payments. Find the keys in your Stripe dashboard under <strong>Developers → API keys</strong>.</p>
+        <% secret('stripe_secret_key', 'i-sk', 'Secret key', 'sk_live_…', 'Starts with <code>sk_live_</code> for real payments or <code>sk_test_</code> for the sandbox. It is checked with Stripe before saving.') %>
+        <div class="f">
+          <label>Webhook endpoint URL</label>
+          <div class="copy-row"><code id="webhook-url"><%= webhookUrl %></code></div>
+          <div class="hint">In Stripe go to <strong>Developers → Webhooks → Add endpoint</strong>, paste this URL and select the events <code>checkout.session.completed</code> and <code>checkout.session.async_payment_succeeded</code>. Live and sandbox each need their own endpoint.</div>
+        </div>
+        <% secret('stripe_webhook_secret', 'i-wh', 'Webhook signing secret', 'whsec_…', 'Shown on the endpoint’s page in Stripe after you create it. Use the secret from the same mode (live or sandbox) as the secret key.') %>
+        <ul class="setup-list" style="margin-top:4px">
+          <li>Webhook <span class="pill <%= setup.webhook ? 'ok' : 'warn' %>"><%= setup.webhook ? 'Configured' : 'Not set' %></span></li>
+        </ul>
+      </div>
+
+      <div class="card" id="paypal">
+        <h2>PayPal <span class="pill <%= setup.paypal ? (setup.paypalMode === 'live' ? 'ok' : 'warn') : 'bad' %>"><%= setup.paypal ? (setup.paypalMode === 'live' ? 'Live' : 'Sandbox') : 'Not set up' %></span></h2>
+        <p class="small muted" style="margin-top:0">From <strong>developer.paypal.com → Apps &amp; Credentials</strong>. Leave empty if you don’t take PayPal.</p>
+        <div class="f">
+          <label for="i-ppm">Mode</label>
+          <select id="i-ppm" name="paypal_mode">
+            <option value="sandbox" <%= v.paypal_mode !== 'live' ? 'selected' : '' %>>Sandbox (testing)</option>
+            <option value="live" <%= v.paypal_mode === 'live' ? 'selected' : '' %>>Live (real payments)</option>
+          </select>
+        </div>
+        <div class="f"><label for="i-ppid">Client ID</label><input id="i-ppid" name="paypal_client_id" value="<%= v.paypal_client_id %>" spellcheck="false"></div>
+        <% secret('paypal_client_secret', 'i-pps', 'Secret', 'Client secret', 'Use the Client ID and Secret from the same mode you selected above.') %>
+      </div>
+
+      <div class="card" id="test">
+        <h2>Test payments</h2>
+        <div class="f">
+          <label for="i-tp">“Test payment (no charge)” option at checkout</label>
+          <select id="i-tp" name="test_payment">
+            <option value="off" <%= v.test_payment !== 'on' ? 'selected' : '' %>>Off (recommended for a live shop)</option>
+            <option value="on" <%= v.test_payment === 'on' ? 'selected' : '' %>>On: anyone can order without paying</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card" id="email">
+        <h2>Order emails (SMTP) <span class="pill <%= setup.email ? 'ok' : 'warn' %>"><%= setup.email ? 'On' : 'Off' %></span></h2>
+        <p class="small muted" style="margin-top:0">Sends order confirmations and dispatch notices to customers. Use the SMTP details from your email provider (for example Hostinger Email, Google Workspace or Microsoft 365).</p>
+        <div class="row">
+          <div class="f"><label for="i-host">SMTP server</label><input id="i-host" name="smtp_host" value="<%= v.smtp_host %>" placeholder="smtp.hostinger.com" spellcheck="false"></div>
+          <div class="f"><label for="i-port">Port</label><input id="i-port" name="smtp_port" value="<%= v.smtp_port %>" inputmode="numeric" placeholder="587"><div class="hint">587 (STARTTLS) or 465 (SSL).</div></div>
+        </div>
+        <div class="f"><label for="i-user">Username</label><input id="i-user" name="smtp_user" value="<%= v.smtp_user %>" autocomplete="off" spellcheck="false" placeholder="orders@yourdomain.co.uk"></div>
+        <% secret('smtp_pass', 'i-pass', 'Password', 'Email account or app password', 'For Gmail or Google Workspace, create an <em>app password</em> rather than using your normal password.') %>
+        <div class="f"><label for="i-from">“From” address</label><input id="i-from" name="mail_from" value="<%= v.mail_from %>" placeholder="<%= settings.store_name %> &lt;orders@yourdomain.co.uk&gt;"><div class="hint">Optional. Leave empty to use your store name and the SMTP username. Most providers only allow the address you sign in with.</div></div>
+        <div class="f"><label for="i-notify">Send new-order alerts to</label><input id="i-notify" name="admin_notify_email" type="email" value="<%= v.admin_notify_email %>" placeholder="you@yourdomain.co.uk"><div class="hint">Optional. You’ll get a copy of every paid order here.</div></div>
+        <div class="test-mail">
+          <label for="i-to" class="small">Send a test email to</label>
+          <div class="test-mail-row">
+            <input id="i-to" name="to" type="email" form="test-email-form" value="<%= v.admin_notify_email || admin.email %>">
+            <button class="btn btn-outline btn-sm" type="submit" form="test-email-form">Send test</button>
+          </div>
+          <div class="hint">Uses the saved settings, so save any changes first.</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Confirm changes</h2>
+        <div class="f">
+          <label for="i-pw">Your admin password</label>
+          <input id="i-pw" name="current_password" type="password" autocomplete="current-password">
+          <div class="hint">Needed when you change Stripe, PayPal or test payment settings, because they decide where payments go.</div>
+        </div>
+        <p class="small muted" style="margin:0">Keys and passwords are stored encrypted and are never shown again in full. A value saved here replaces the one in the server’s <code>.env</code> file.</p>
+      </div>
+    </div>
+  </div>
+  <div class="sticky-save"><button class="btn btn-primary" type="submit">Save payment &amp; email settings</button></div>
+</form>
+<form id="test-email-form" method="post" action="/admin/settings/payments/test-email">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+</form>

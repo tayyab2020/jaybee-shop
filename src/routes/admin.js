@@ -7,6 +7,7 @@ const orders = require('../lib/orders');
 const catalog = require('../lib/catalog');
 const mailer = require('../lib/mailer');
 const payments = require('../lib/payments');
+const integrations = require('../lib/integrations');
 const config = require('../config');
 const { upload, saveImage, saveBrandImage, deleteImage } = require('../lib/uploads');
 const { getSettings, saveSettings, DEFAULTS } = require('../lib/settings');
@@ -108,7 +109,7 @@ router.get('/', wrap(async (req, res) => {
     paypal: payments.paypalEnabled(),
     email: mailer.enabled(),
     images: (await db.one('SELECT count(*)::int AS n FROM product_images')).n,
-    testPayments: config.enableTestPayment,
+    testPayments: payments.testPaymentEnabled(),
   };
   res.render('admin/dashboard', { title: 'Dashboard', stats, recent, lowStock, daily, setup, variantLabel });
 }));
@@ -599,8 +600,124 @@ router.post('/categories/:id/delete', wrap(async (req, res) => {
 }));
 
 // ---------- Settings ----------
+function paymentSetup() {
+  const c = integrations.current();
+  return {
+    stripe: payments.stripeEnabled(),
+    stripeLive: payments.stripeLive(),
+    webhook: !!c.stripe_webhook_secret,
+    paypal: payments.paypalEnabled(),
+    paypalMode: c.paypal_mode === 'live' ? 'live' : 'sandbox',
+    email: mailer.enabled(),
+    testPayments: payments.testPaymentEnabled(),
+  };
+}
+
 router.get('/settings', wrap(async (req, res) => {
-  res.render('admin/settings', { title: 'Settings', s: await getSettings(), setup: { stripe: payments.stripeEnabled(), paypal: payments.paypalEnabled(), paypalMode: config.paypal.mode, email: mailer.enabled(), webhook: !!config.stripe.webhookSecret, siteUrl: config.siteUrl } });
+  res.render('admin/settings', { title: 'Settings', s: await getSettings(), setup: paymentSetup() });
+}));
+
+// ---------- Settings: payments & email ----------
+const SECRETS = Object.keys(integrations.FIELDS).filter((k) => integrations.FIELDS[k].secret);
+// Changing these needs the admin's password, since they decide where payments go.
+const GUARDED = ['stripe_secret_key', 'stripe_webhook_secret', 'paypal_client_id', 'paypal_client_secret', 'paypal_mode', 'test_payment'];
+const EMAIL_RE = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
+
+function renderPayments(res, { form = {}, errors = [], status = 200 } = {}) {
+  const c = integrations.current();
+  const masked = {};
+  for (const k of SECRETS) masked[k] = integrations.mask(c[k]);
+  const plain = {};
+  for (const k of Object.keys(integrations.FIELDS)) if (!SECRETS.includes(k)) plain[k] = k in form ? form[k] : c[k];
+  res.status(status).render('admin/settings-payments', {
+    title: 'Payments & email',
+    v: plain,
+    masked,
+    sources: integrations.sources(),
+    setup: paymentSetup(),
+    webhookUrl: `${config.siteUrl}/webhooks/stripe`,
+    errors,
+  });
+}
+
+router.get('/settings/payments', wrap(async (req, res) => {
+  await integrations.load();
+  renderPayments(res);
+}));
+
+router.post('/settings/payments', wrap(async (req, res) => {
+  await integrations.load();
+  const cur = integrations.current();
+  const b = req.body;
+  const next = {};
+  for (const k of Object.keys(integrations.FIELDS)) {
+    if (SECRETS.includes(k)) {
+      if (bool(b[`clear_${k}`])) next[k] = '';
+      else if (str(b[k], 300)) next[k] = str(b[k], 300).replace(/\s+/g, '');
+      else next[k] = cur[k]; // left blank: keep the saved value
+    } else if (k in b) next[k] = str(b[k], 300);
+    else next[k] = cur[k];
+  }
+  next.paypal_mode = next.paypal_mode === 'live' ? 'live' : 'sandbox';
+  next.test_payment = next.test_payment === 'on' ? 'on' : 'off';
+
+  const errors = [];
+  const changed = Object.keys(next).filter((k) => next[k] !== cur[k]);
+  const form = { ...b };
+
+  if (next.stripe_secret_key && !/^(sk|rk)_(test|live)_[A-Za-z0-9]+$/.test(next.stripe_secret_key)) errors.push('The Stripe secret key should start with sk_live_ or sk_test_ (Developers → API keys → Secret key).');
+  if (next.stripe_webhook_secret && !/^whsec_[A-Za-z0-9+/=]+$/.test(next.stripe_webhook_secret)) errors.push('The Stripe webhook signing secret should start with whsec_.');
+  if (next.smtp_port && !(int(next.smtp_port) >= 1 && int(next.smtp_port) <= 65535)) errors.push('The SMTP port should be a number such as 587 or 465.');
+  if (next.smtp_host && !/^[A-Za-z0-9.-]+$/.test(next.smtp_host)) errors.push('The SMTP server should be a host name such as smtp.gmail.com.');
+  if (next.admin_notify_email && !EMAIL_RE.test(next.admin_notify_email)) errors.push('The new-order notification address isn’t a valid email address.');
+  if (/[\r\n]/.test(next.mail_from)) errors.push('The “From” address can’t contain line breaks.');
+  if (!!next.paypal_client_id !== !!next.paypal_client_secret) errors.push('PayPal needs both the Client ID and the Secret.');
+
+  if (!errors.length && changed.some((k) => GUARDED.includes(k))) {
+    const admin = await db.one('SELECT password_hash FROM admins WHERE id = $1', [res.locals.admin.id]);
+    if (!(await bcrypt.compare(String(b.current_password || ''), admin.password_hash))) {
+      errors.push('Enter your admin password to change payment settings.');
+    }
+  }
+
+  // Check new credentials with the provider before saving them.
+  const notes = [];
+  if (!errors.length && next.stripe_secret_key && changed.includes('stripe_secret_key')) {
+    const r = await payments.stripeCheckKey(next.stripe_secret_key);
+    if (!r.ok) errors.push(`Stripe didn’t accept that secret key: ${r.error.replace(next.stripe_secret_key, '***')}`);
+    else notes.push(`Stripe connected in ${r.live ? 'live mode: real payments are on' : 'test mode (sandbox)'}.`);
+  }
+  if (!errors.length && next.paypal_client_id && ['paypal_client_id', 'paypal_client_secret', 'paypal_mode'].some((k) => changed.includes(k))) {
+    const r = await payments.paypalCheck({ clientId: next.paypal_client_id, clientSecret: next.paypal_client_secret, mode: next.paypal_mode });
+    if (!r.ok) errors.push(`PayPal didn’t accept those credentials in ${next.paypal_mode} mode (${r.error}).`);
+    else notes.push(`PayPal connected (${next.paypal_mode}).`);
+  }
+
+  if (errors.length) return renderPayments(res, { form, errors, status: 422 });
+
+  await integrations.save(Object.fromEntries(changed.map((k) => [k, next[k]])));
+  if (changed.length) console.log(`[settings] admin ${res.locals.admin.id} changed: ${changed.join(', ')}`);
+  if (next.stripe_secret_key && !next.stripe_webhook_secret) notes.push('Add the Stripe webhook signing secret too, so orders are marked paid even if a customer closes the page after paying.');
+  flash(req, 'success', changed.length ? ['Saved.'].concat(notes).join(' ') : 'No changes to save.');
+  res.redirect('/admin/settings/payments');
+}));
+
+const testEmailLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false });
+router.post('/settings/payments/test-email', testEmailLimiter, wrap(async (req, res) => {
+  await integrations.load();
+  const c = integrations.current();
+  const to = str(req.body.to, 200) || res.locals.admin.email;
+  if (!c.smtp_host) flash(req, 'error', 'Save your SMTP settings first.');
+  else if (!EMAIL_RE.test(to)) flash(req, 'error', 'Enter a valid email address to send the test to.');
+  else {
+    try {
+      await mailer.sendTest(c, to);
+      flash(req, 'success', `Test email sent to ${to}. If it doesn’t arrive in a minute, check the spam folder.`);
+    } catch (e) {
+      flash(req, 'error', `The test email failed: ${String(e.message).replace(c.smtp_pass || '\u0000', '***').slice(0, 300)}`);
+    }
+  }
+  res.redirect('/admin/settings/payments#email');
 }));
 
 const settingsUpload = upload.fields([{ name: 'hero_image_file', maxCount: 1 }, { name: 'logo_file', maxCount: 1 }, { name: 'icon_file', maxCount: 1 }]);

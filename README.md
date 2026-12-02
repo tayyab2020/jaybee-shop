@@ -89,21 +89,25 @@ The original PDF catalogue products are in [src/data/catalog.js](src/data/catalo
 
 ## Going live with payments
 
-Edit `/var/www/jaybee-shop/.env` on each server, then restart with `sudo -u jaybee pm2 restart jaybee-shop --update-env`.
+Payment keys and email settings are managed in **admin → Settings → Payments & email** (`/admin/settings/payments`). Changes take effect immediately, with no restart.
+
+- Values saved there are stored **encrypted** in the database (AES-256-GCM, with a key derived from `SESSION_SECRET`) and are only ever shown masked, e.g. `sk_live_…a1B2`.
+- A value saved in admin overrides the same setting in `.env`. Anything not saved in admin falls back to `.env` (`STRIPE_*`, `PAYPAL_*`, `SMTP_*`, `MAIL_FROM`, `ADMIN_NOTIFY_EMAIL`, `ENABLE_TEST_PAYMENT`).
+- Changing Stripe, PayPal or test-payment settings requires the admin's password. New Stripe keys and PayPal credentials are checked with the provider before they're saved.
+- **Don't change `SESSION_SECRET`** once keys are saved in admin, or they can no longer be decrypted (the site falls back to `.env` and logs a warning), and you'd need to enter them again.
 
 **Stripe**
-1. In the Stripe dashboard, go to **Developers → API keys** and copy the secret key into `STRIPE_SECRET_KEY`. Use `sk_test_...` while testing and `sk_live_...` to go live.
-2. Go to **Developers → Webhooks → Add endpoint**. Set the URL to `https://<domain>/webhooks/stripe`, select the events `checkout.session.completed` and `checkout.session.async_payment_succeeded`, then copy the signing secret into `STRIPE_WEBHOOK_SECRET`. Each site needs its own endpoint.
+1. In the Stripe dashboard, go to **Developers → API keys** and paste the secret key into the admin page. Use `sk_test_...` while testing and `sk_live_...` to go live.
+2. Go to **Developers → Webhooks → Add endpoint**. Use the URL shown on the admin page (`https://<domain>/webhooks/stripe`), select the events `checkout.session.completed` and `checkout.session.async_payment_succeeded`, then paste the signing secret into the admin page. Each site, and each mode (sandbox and live), needs its own endpoint.
 3. Stripe Checkout shows Apple Pay and Google Pay automatically on supported devices once they are enabled in **Settings → Payment methods**.
 
 **PayPal**
 1. At developer.paypal.com, go to **Apps & Credentials** and create an app.
-2. Copy the Client ID and Secret into `PAYPAL_CLIENT_ID` and `PAYPAL_CLIENT_SECRET`.
-3. Set `PAYPAL_MODE=sandbox` for testing, and `live` (with live credentials) to go live.
+2. In admin, choose the mode (sandbox or live) and paste the Client ID and Secret from that mode.
 
-**Order emails (optional):** fill in the `SMTP_*` settings and set `ADMIN_NOTIFY_EMAIL` to get an email for each new order.
+**Order emails (optional):** enter your email provider's SMTP server, port, username and password, plus an address for new-order alerts. Use **Send test** on the same page to check it works.
 
-**Test payments:** `ENABLE_TEST_PAYMENT=true` adds a "Test payment (no charge)" option at checkout. Keep it set to `false` on live sites.
+**Test payments:** switching on "Test payment (no charge)" lets anyone order without paying. Keep it off on live sites.
 
 ## Useful commands (on a server)
 

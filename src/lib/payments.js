@@ -1,11 +1,37 @@
 // Stripe Checkout and PayPal Orders v2, both as server-side redirect flows.
 const config = require('../config');
+const integrations = require('./integrations');
+const { getSettings } = require('./settings');
 
 // ---------- Stripe ----------
-let stripe = null;
-if (config.stripe.secretKey) stripe = require('stripe')(config.stripe.secretKey);
+// The client is rebuilt whenever the secret key changes in admin.
+let stripeClient = null;
+let stripeClientKey = '';
+function stripeFor(key) {
+  return require('stripe')(key);
+}
+function getStripe() {
+  const key = integrations.current().stripe_secret_key;
+  if (!key) return null;
+  if (key !== stripeClientKey) {
+    stripeClient = stripeFor(key);
+    stripeClientKey = key;
+  }
+  return stripeClient;
+}
+
+/** Checks a secret key against the Stripe API. Returns { ok, live, error }. */
+async function stripeCheckKey(key) {
+  try {
+    const bal = await stripeFor(key).balance.retrieve();
+    return { ok: true, live: !!bal.livemode };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+}
 
 async function stripeCreateSession(order, items) {
+  const stripe = getStripe();
   const lineItems = items.map((i) => ({
     quantity: i.quantity,
     price_data: {
@@ -33,29 +59,49 @@ async function stripeCreateSession(order, items) {
 }
 
 async function stripeRetrieveSession(id) {
-  return stripe.checkout.sessions.retrieve(id);
+  return getStripe().checkout.sessions.retrieve(id);
 }
 
 function stripeConstructEvent(rawBody, signature) {
-  return stripe.webhooks.constructEvent(rawBody, signature, config.stripe.webhookSecret);
+  return getStripe().webhooks.constructEvent(rawBody, signature, integrations.current().stripe_webhook_secret);
 }
 
 // ---------- PayPal ----------
-const paypalBase = () => (config.paypal.mode === 'live' ? 'https://api-m.paypal.com' : 'https://api-m.sandbox.paypal.com');
+const paypalCreds = () => {
+  const c = integrations.current();
+  return { clientId: c.paypal_client_id, clientSecret: c.paypal_client_secret, mode: c.paypal_mode === 'live' ? 'live' : 'sandbox' };
+};
+const paypalBase = (mode = paypalCreds().mode) => (mode === 'live' ? 'https://api-m.paypal.com' : 'https://api-m.sandbox.paypal.com');
 let paypalToken = null;
 
-async function paypalAccessToken() {
-  if (paypalToken && paypalToken.expires > Date.now() + 60_000) return paypalToken.value;
-  const auth = Buffer.from(`${config.paypal.clientId}:${config.paypal.clientSecret}`).toString('base64');
-  const res = await fetch(`${paypalBase()}/v1/oauth2/token`, {
+async function paypalFetchToken({ clientId, clientSecret, mode }) {
+  const auth = Buffer.from(`${clientId}:${clientSecret}`).toString('base64');
+  const res = await fetch(`${paypalBase(mode)}/v1/oauth2/token`, {
     method: 'POST',
     headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/x-www-form-urlencoded' },
     body: 'grant_type=client_credentials',
   });
   if (!res.ok) throw new Error(`PayPal auth failed (${res.status})`);
-  const data = await res.json();
-  paypalToken = { value: data.access_token, expires: Date.now() + data.expires_in * 1000 };
+  return res.json();
+}
+
+async function paypalAccessToken() {
+  const creds = paypalCreds();
+  const sig = `${creds.mode}:${creds.clientId}:${creds.clientSecret}`;
+  if (paypalToken && paypalToken.sig === sig && paypalToken.expires > Date.now() + 60_000) return paypalToken.value;
+  const data = await paypalFetchToken(creds);
+  paypalToken = { sig, value: data.access_token, expires: Date.now() + data.expires_in * 1000 };
   return paypalToken.value;
+}
+
+/** Checks PayPal credentials. Returns { ok, error }. */
+async function paypalCheck(creds) {
+  try {
+    await paypalFetchToken(creds);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
 }
 
 async function paypalRequest(path, body, idempotencyKey) {
@@ -81,6 +127,7 @@ async function paypalRequest(path, body, idempotencyKey) {
 const pounds = (p) => (p / 100).toFixed(2);
 
 async function paypalCreateOrder(order, items) {
+  const { store_name: storeName } = await getSettings();
   const data = await paypalRequest(
     '/v2/checkout/orders',
     {
@@ -109,7 +156,7 @@ async function paypalCreateOrder(order, items) {
       payment_source: {
         paypal: {
           experience_context: {
-            brand_name: 'Jaybee Shop',
+            brand_name: String(storeName || 'Jaybee Shop').slice(0, 127),
             locale: 'en-GB',
             shipping_preference: 'NO_SHIPPING',
             user_action: 'PAY_NOW',
@@ -131,8 +178,12 @@ async function paypalCapture(paypalOrderId) {
 }
 
 module.exports = {
-  stripeEnabled: () => !!stripe,
-  paypalEnabled: () => !!(config.paypal.clientId && config.paypal.clientSecret),
+  stripeEnabled: () => !!integrations.current().stripe_secret_key,
+  stripeLive: () => /^(sk|rk)_live_/.test(integrations.current().stripe_secret_key),
+  paypalEnabled: () => !!(paypalCreds().clientId && paypalCreds().clientSecret),
+  testPaymentEnabled: () => integrations.current().test_payment === 'on',
+  stripeCheckKey,
+  paypalCheck,
   stripeCreateSession,
   stripeRetrieveSession,
   stripeConstructEvent,

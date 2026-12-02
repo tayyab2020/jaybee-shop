@@ -1,7 +1,15 @@
 const payments = require('../lib/payments');
 const orders = require('../lib/orders');
+const integrations = require('../lib/integrations');
 
 async function stripe(req, res) {
+  // This route runs before the locals middleware, so load the current keys here.
+  try {
+    await integrations.refresh();
+  } catch (err) {
+    console.error('Could not load payment settings', err.message);
+    return res.status(500).end(); // Stripe will retry
+  }
   if (!payments.stripeEnabled()) return res.status(404).end();
   let event;
   try {
